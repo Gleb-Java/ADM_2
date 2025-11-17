@@ -1,0 +1,174 @@
+<!-- templates/reestr/student_info_fragments/personal.html -->
+<div th:fragment="content">
+    <div class="row mb-3">
+        <div class="col-4">
+            <label for="student_info_lastName" class="form-label">Фамилия</label>
+            <input type="text" class="form-control form-control-sm" id="student_info_lastName">
+        </div>
+        <div class="col-4">
+            <label for="student_info_firstName" class="form-label">Имя</label>
+            <input type="text" class="form-control form-control-sm" id="student_info_firstName">
+        </div>
+        <div class="col-4">
+            <label for="student_info_patronymic" class="form-label">Отчество</label>
+            <input type="text" class="form-control form-control-sm" id="student_info_patronymic">
+        </div>
+    </div>
+
+    <div class="row mb-3">
+        <div class="col-6">
+            <label for="student_info_phone" class="form-label">Номер телефона</label>
+            <input type="text" class="form-control form-control-sm" id="student_info_phone">
+        </div>
+        <div class="col-6">
+            <label for="student_info_email" class="form-label">Email</label>
+            <input type="email" class="form-control form-control-sm" id="student_info_email">
+        </div>
+    </div>
+
+    <div class="row mb-3">
+        <div class="col-4">
+            <label for="student_info_snils" class="form-label">СНИЛС</label>
+            <input type="text" class="form-control form-control-sm" id="student_info_snils" placeholder="***-***-*** **">
+        </div>
+        <div class="col-4">
+            <label for="student_info_birthDate" class="form-label">Дата рождения</label>
+            <input type="date" class="form-control form-control-sm" id="student_info_birthDate">
+        </div>
+        <div class="col-4">
+            <label for="student_info_gender" class="form-label">Пол</label>
+            <select class="form-select form-select-sm" id="student_info_gender">
+                <option value="NONE">Не выбран</option>
+                <option value="MALE">Мужской</option>
+                <option value="FEMALE">Женской</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="row mb-3">
+        <div class="col-6">
+            <label for="student_info_address" class="form-label">Адрес</label>
+            <input type="text" class="form-control form-control-sm" id="student_info_address">
+        </div>
+        <div class="col-6">
+            <label for="student_info_education" class="form-label">Образование</label>
+            <select class="form-select form-select-sm" id="student_info_education">
+                <option value="NONE">Отсутствует</option>
+                <option value="NO_EDUCATION_FOR_COURSE">Образование не предоставлено (для курсов ПО)</option>
+                <option value="BASIC_GENERAL_CERTIFICATE">Аттестат об основном общем образовании</option>
+                <option value="SECONDARY_COMPLETE_GENERAL_CERTIFICATE">Аттестат о среднем (полном) общем образовании</option>
+                <option value="SECONDARY_EDUCATION_CERTIFICATE">Аттестат о среднем образовании</option>
+                <option value="PROFESSIONAL_CERTIFICATE">Аттестат по профессии</option>
+                <option value="INCOMPLETE_GENERAL_CERTIFICATE">Свидетельство о неполном общем образовании</option>
+                <option value="SPO_CERTIFICATE">Справка о прохождении СПО</option>
+                <option value="HIGHER_EDUCATION_CERTIFICATE">Справка оп прохождении ВО</option>
+                <option value="PRIMARY_DIPLOMA">Диплом о начальном образовании</option>
+                <option value="SECONDARY_SPECIAL_DIPLOMA">Диплом о средне – специальном образовании</option>
+                <option value="HIGHER_EDUCATION_DIPLOMA">Диплом о высшем образовании</option>
+            </select>
+        </div>
+    </div>
+
+    <!-- Доп.поля Минтруд -->
+    <div id="mintrud_additional_fields" class="d-none">
+        <div class="row g-3 mb-3" id="student_info_additional_fields_row1">
+            <div class="col-12 col-md-8">
+                <label for="student_info_position" class="form-label">Должность</label>
+                <input type="text" class="form-control form-control-sm" id="student_info_position">
+            </div>
+            <div class="col-12 col-md-4">
+                <label for="student_info_organization_inn" class="form-label">ИНН организации</label>
+                <input type="text" class="form-control form-control-sm" id="student_info_organization_inn" placeholder="10 или 12 цифр" inputmode="numeric" maxlength="12">
+            </div>
+        </div>
+        <div class="row g-3 mb-3" id="student_info_additional_fields_row2">
+            <div class="col-12">
+                <label for="student_info_organization_name" class="form-label">Организация</label>
+                <input type="text" class="form-control form-control-sm" id="student_info_organization_name">
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Маски + авто-валидация для этой вкладки
+        (() => {
+            function applyPhoneMask(el) {
+                if (!el) return;
+                el.addEventListener('input', () => {
+                    let d = el.value.replace(/\D/g,'');
+                    if (!d.startsWith('7')) {
+                        if (d.startsWith('8')) d = '7' + d.slice(1);
+                        else if (d) d = '7' + d;
+                        else d = '7';
+                    }
+                    d = d.slice(0, 11);
+                    const p1 = d.slice(1,4), p2 = d.slice(4,7), p3 = d.slice(7,9), p4 = d.slice(9,11);
+                    let out = '+7';
+                    out += p1 ? ` (${p1}${p1.length===3 ? ')' : ''}` : '';
+                    out += p2 ? ` ${p2}` : '';
+                    out += p3 ? `-${p3}` : '';
+                    out += p4 ? `-${p4}` : '';
+                    el.value = out;
+                });
+            }
+            function applySnilsMask(el) {
+                if (!el) return;
+                el.addEventListener('input', () => {
+                    let d = el.value.replace(/\D/g,'').slice(0,11);
+                    const a=d.slice(0,3), b=d.slice(3,6), c=d.slice(6,9), k=d.slice(9,11);
+                    let out=''; if(a) out+=a; if(b) out+=(out?'-':'')+b; if(c) out+=(out?'-':'')+c; if(k) out+=(out?' ':'')+k;
+                    el.value = out;
+                });
+            }
+
+            document.addEventListener('DOMContentLoaded', () => {
+                applyPhoneMask(document.getElementById('student_info_phone'));
+                applySnilsMask(document.getElementById('student_info_snils'));
+
+                ['student_info_snils','student_info_phone','student_info_email'].forEach(id=>{
+                    const el=document.getElementById(id);
+                    if (el) el.addEventListener('input', ()=> el.classList.remove('is-invalid'));
+                });
+
+                // моментальная валидация на blur
+                document.getElementById('student_info_phone')?.addEventListener('blur', (e)=> markValidity(e.target, validatePhoneValue(e.target.value)));
+                document.getElementById('student_info_snils')?.addEventListener('blur', (e)=> markValidity(e.target, validateSnilsValue(e.target.value)));
+                document.getElementById('student_info_email')?.addEventListener('blur', (e)=> markValidity(e.target, validateEmailValue(e.target.value)));
+            });
+
+            // реакция на загрузку договора
+            document.addEventListener('contractStudent:loaded', (evt) => {
+                const cs = evt.detail.contractStudent;
+                document.getElementById('student_info_lastName').value   = cs.studentLastName || '';
+                document.getElementById('student_info_firstName').value  = cs.studentFirstName || '';
+                document.getElementById('student_info_patronymic').value = cs.studentPatronymic || '';
+                document.getElementById('student_info_phone').value      = cs.phone || '';
+                document.getElementById('student_info_email').value      = cs.email || '';
+
+                document.getElementById('student_info_snils').value      = cs.student?.snils || '';
+                document.getElementById('student_info_birthDate').value  = toISODate(cs.student?.birthDate || '');
+                document.getElementById('student_info_gender').value     = cs.student?.gender || 'NONE';
+
+                document.getElementById('student_info_address').value    = cs.studentAddress || '';
+                document.getElementById('student_info_education').value  = cs.studentEducationLevel?.code || 'NONE';
+
+                const posEl = document.getElementById('student_info_position');
+                if (posEl) posEl.value = cs.studentPosition || '';
+
+                const orgInnEl  = document.getElementById('student_info_organization_inn');
+                const orgNameEl = document.getElementById('student_info_organization_name');
+                const orgFromContract = cs.contract?.organization;
+                if (orgFromContract) {
+                    if (orgInnEl)  orgInnEl.value  = orgFromContract.inn  || '';
+                    if (orgNameEl) orgNameEl.value = orgFromContract.name || '';
+                } else {
+                    if (orgInnEl)  orgInnEl.value  = '';
+                    if (orgNameEl) orgNameEl.value = cs.studentOrganizationName || '';
+                }
+
+                const minTrudFields = document.getElementById('mintrud_additional_fields');
+                minTrudFields.classList.toggle('d-none', cs.contract?.course?.courseType !== 'MIT_TRUD');
+            });
+        })();
+    </script>
+</div>

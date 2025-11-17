@@ -1,0 +1,420 @@
+<!-- reestr/reestr_fragments/settings_fragments/template_settings.html -->
+<div id="template-settings">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+        <div>
+            <h2 class="h5 mb-0">Шаблоны уведомлений</h2>
+            <small class="text-secondary">создание, редактирование, удаление и предпросмотр e-mail шаблонов</small>
+        </div>
+        <div class="d-flex gap-2">
+            <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                <input id="searchInput" type="text" class="form-control" placeholder="Поиск по имени шаблона">
+                <button id="btnSearch" class="btn btn-outline-secondary">Найти</button>
+            </div>
+            <button id="btnNew" class="btn btn-primary">
+                <i class="bi bi-plus-lg me-1"></i> Новый шаблон
+            </button>
+        </div>
+    </div>
+
+    <!-- Таблица -->
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead class="table-light">
+            <tr>
+                <th style="width:80px;">ID</th>
+                <th>Имя (ключ)</th>
+                <th>Тема</th>
+                <th style="width:220px;">Действия</th>
+            </tr>
+            </thead>
+            <tbody id="templatesTbody">
+            <tr>
+                <td colspan="4" class="text-center py-4 text-secondary">
+                    Загрузка...
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Модалка создания/редактирования -->
+    <div class="modal fade" id="templateModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <form id="templateForm">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="templateModalTitle">Новый шаблон</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+                    </div>
+                    <div class="modal-body">
+                        <input type="hidden" id="templateId">
+                        <div class="row g-3">
+                            <div class="col-12 col-md-6">
+                                <label for="templateName" class="form-label">Имя (уникальный ключ) <span class="text-danger">*</span></label>
+                                <input type="text" id="templateName" class="form-control" maxlength="100" required>
+                                <div class="form-text">используется для поиска шаблона в коде</div>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label for="templateSubject" class="form-label">Тема письма <span class="text-danger">*</span></label>
+                                <input type="text" id="templateSubject" class="form-control" maxlength="255" required>
+                            </div>
+                            <div class="col-12">
+                                <label for="templateBody" class="form-label">HTML-тело письма <span class="text-danger">*</span></label>
+                                <textarea id="templateBody" class="form-control" rows="12" required
+                                          placeholder="Можно использовать плейсхолдеры вида ${firstName}"></textarea>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer d-flex justify-content-between">
+                        <div class="text-secondary small">
+                            Поддерживаются плейсхолдеры <code>${...}</code>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <button type="button" id="btnPreviewFromForm" class="btn btn-outline-primary">
+                                <i class="bi bi-eye me-1"></i> Предпросмотр
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Отмена</button>
+                            <button id="btnSave" type="submit" class="btn btn-primary">
+                                <i class="bi bi-check2-circle me-1"></i><span>Сохранить</span>
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модалка предпросмотра (без контекста/подстановок) -->
+    <div class="modal fade" id="previewModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Предпросмотр письма</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-2">
+                        <div class="small text-secondary">Тема</div>
+                        <div id="previewSubject" class="fw-semibold"></div>
+                    </div>
+                    <div class="border rounded" style="height:60vh; overflow:hidden;">
+                        <!-- безопасный рендер через iframe -->
+                        <iframe id="previewFrame" class="w-100 h-100 border-0"
+                                sandbox="" referrerpolicy="no-referrer"></iframe>
+                    </div>
+                </div>
+                <div class="modal-footer justify-content-between">
+                    <div class="small text-secondary">
+                        Iframe рендерит ваш HTML как есть. Скрипты не выполняются.
+                    </div>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Закрыть</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast контейнер -->
+    <div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index:1080">
+        <div id="toast" class="toast align-items-center text-bg-dark border-0" role="alert" aria-live="assertive" aria-atomic="true">
+            <div class="d-flex">
+                <div class="toast-body" id="toastBody">Готово</div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Закрыть"></button>
+            </div>
+        </div>
+    </div>
+
+    <script th:inline="javascript">
+        document.addEventListener("DOMContentLoaded", function () {
+            (function () {
+                const API = {
+                    getAll: '/emailTemplate/getAllEmailTemplates',             // предполагается GET
+                    getByName: '/emailTemplate/getEmailTemplate',              // GET ?name=
+                    create: '/emailTemplate/createEmailTemplate',              // POST
+                    update: (id) => `/emailTemplate/updateEmailTemplate/${id}`,// POST
+                    delete: (id) => `/emailTemplate/deleteEmailTemplate/${id}` // POST
+                };
+
+                const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+
+                // UI
+                const tbody = document.getElementById('templatesTbody');
+                const btnNew = document.getElementById('btnNew');
+                const btnSearch = document.getElementById('btnSearch');
+                const searchInput = document.getElementById('searchInput');
+
+                const modalEl = document.getElementById('templateModal');
+                const modal = new bootstrap.Modal(modalEl);
+                const form = document.getElementById('templateForm');
+                const titleEl = document.getElementById('templateModalTitle');
+
+                const idEl = document.getElementById('templateId');
+                const nameEl = document.getElementById('templateName');
+                const subjectEl = document.getElementById('templateSubject');
+                const bodyEl = document.getElementById('templateBody');
+
+                const previewModalEl = document.getElementById('previewModal');
+                const previewModal = new bootstrap.Modal(previewModalEl);
+                const previewSubjectEl = document.getElementById('previewSubject');
+                const previewFrame = document.getElementById('previewFrame');
+                const btnPreviewFromForm = document.getElementById('btnPreviewFromForm');
+
+                const toastEl = document.getElementById('toast');
+                const toastBody = document.getElementById('toastBody');
+                const toast = new bootstrap.Toast(toastEl, {delay: 2500});
+
+                function showToast(message, variant) {
+                    toastEl.className = 'toast align-items-center border-0';
+                    toastEl.classList.add(variant === 'error' ? 'text-bg-danger' : (variant === 'warn' ? 'text-bg-warning' : 'text-bg-dark'));
+                    toastBody.textContent = message;
+                    toast.show();
+                }
+
+                function headersJson() {
+                    const h = {'Content-Type': 'application/json'};
+                    if (csrfToken) h['X-CSRF-TOKEN'] = csrfToken;
+                    return h;
+                }
+
+                // -------- CRUD UI --------
+                async function fetchAll() {
+                    tbody.innerHTML = `<tr><td colspan="4" class="text-center py-4 text-secondary">Загрузка...</td></tr>`;
+                    try {
+                        const resp = await fetch(API.getAll, {method: 'GET', headers: headersJson()});
+                        if (!resp.ok) throw new Error(`Ошибка загрузки: ${resp.status}`);
+                        const data = await resp.json();
+                        renderRows(Array.isArray(data) ? data : []);
+                    } catch (e) {
+                        tbody.innerHTML = `<tr><td colspan="4" class="text-danger text-center py-4">${e.message}</td></tr>`;
+                    }
+                }
+
+                function renderRows(list) {
+                    if (!list.length) {
+                        tbody.innerHTML = `<tr><td colspan="4" class="text-center py-4 text-secondary">Шаблоны не найдены</td></tr>`;
+                        return;
+                    }
+                    tbody.innerHTML = '';
+                    list.forEach(t => {
+                        const tr = document.createElement('tr');
+                        tr.innerHTML = `
+            <td>${t.id ?? ''}</td>
+            <td><code>${escapeHtml(t.templateName ?? '')}</code></td>
+            <td class="text-truncate" style="max-width:420px;" title="${escapeHtml(t.subject ?? '')}">${escapeHtml(t.subject ?? '')}</td>
+            <td class="text-nowrap">
+              <div class="btn-group">
+                <button class="btn btn-sm btn-outline-primary" data-action="edit" data-id="${t.id}" data-name="${escapeHtml(t.templateName ?? '')}">
+                  <i class="bi bi-pencil-square me-1"></i>Редактировать
+                </button>
+                <button class="btn btn-sm btn-outline-secondary" data-action="preview" data-name="${escapeHtml(t.templateName ?? '')}">
+                  <i class="bi bi-eye me-1"></i>Предпросмотр
+                </button>
+                <button class="btn btn-sm btn-outline-danger" data-action="delete" data-id="${t.id}" data-name="${escapeHtml(t.templateName ?? '')}">
+                  <i class="bi bi-trash me-1"></i>Удалить
+                </button>
+              </div>
+            </td>`;
+                        tbody.appendChild(tr);
+                    });
+                }
+
+                function escapeHtml(str) {
+                    return String(str)
+                        .replaceAll('&', '&amp;')
+                        .replaceAll('<', '&lt;')
+                        .replaceAll('>', '&gt;')
+                        .replaceAll('"', '&quot;')
+                        .replaceAll("'", '&#39;');
+                }
+
+                async function searchByName(name) {
+                    if (!name) {
+                        fetchAll();
+                        return;
+                    }
+                    tbody.innerHTML = `<tr><td colspan="4" class="text-center py-4 text-secondary">Поиск...</td></tr>`;
+                    try {
+                        const url = `${API.getByName}?name=${encodeURIComponent(name)}`;
+                        const resp = await fetch(url, {method: 'GET', headers: headersJson()});
+                        if (resp.status === 404) {
+                            renderRows([]);
+                            showToast('Шаблон не найден', 'warn');
+                            return;
+                        }
+                        if (!resp.ok) throw new Error(`Ошибка: ${resp.status}`);
+                        const one = await resp.json();
+                        renderRows([one]);
+                    } catch (e) {
+                        tbody.innerHTML = `<tr><td colspan="4" class="text-danger text-center py-4">${e.message}</td></tr>`;
+                    }
+                }
+
+                // -------- Preview (без подстановок) --------
+                function renderPreview(subject, bodyHtml) {
+                    previewSubjectEl.textContent = subject || '';
+                    const doc = `
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preview</title>
+<style>body{margin:0;padding:16px;font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue","Noto Sans",sans-serif;background:#fff;}</style>
+</head><body>${bodyHtml || ''}</body></html>`;
+                    previewFrame.srcdoc = doc;
+                }
+
+                async function openPreviewForName(templateName) {
+                    if (!templateName) return;
+                    try {
+                        const resp = await fetch(`${API.getByName}?name=${encodeURIComponent(templateName)}`, {
+                            method: 'GET',
+                            headers: headersJson()
+                        });
+                        if (!resp.ok) throw new Error('Не удалось загрузить шаблон');
+                        const t = await resp.json();
+                        renderPreview(t.subject, t.bodyHtml);
+                        previewModal.show();
+                    } catch (e) {
+                        showToast(e.message || 'Ошибка предпросмотра', 'error');
+                    }
+                }
+
+                // -------- Events --------
+                tbody.addEventListener('click', async (e) => {
+                    const btn = e.target.closest('button[data-action]');
+                    if (!btn) return;
+                    const action = btn.getAttribute('data-action');
+                    const id = btn.getAttribute('data-id');
+                    const tName = btn.getAttribute('data-name');
+
+                    if (action === 'edit') {
+                        if (!tName) {
+                            showToast('Не удалось определить имя шаблона', 'error');
+                            return;
+                        }
+                        try {
+                            const resp = await fetch(`${API.getByName}?name=${encodeURIComponent(tName)}`, {
+                                method: 'GET',
+                                headers: headersJson()
+                            });
+                            if (!resp.ok) {
+                                throw new Error(`Не удалось загрузить шаблон (код ${resp.status})`);
+                            }
+                            const t = await resp.json();
+
+                            idEl.value = t.id ?? '';
+                            nameEl.value = t.templateName ?? '';
+                            subjectEl.value = t.subject ?? '';
+                            bodyEl.value = t.bodyHtml ?? '';
+
+                            titleEl.textContent = t.id ? `Редактирование шаблона #${t.id}` : 'Редактирование шаблона';
+                            nameEl.disabled = false;
+
+                            modal.show();
+                        } catch (err) {
+                            showToast(err.message || 'Ошибка загрузки шаблона', 'error');
+                        }
+                        return;
+                    }
+
+                    if (action === 'preview') {
+                        await openPreviewForName(tName);
+                        return;
+                    }
+
+                    if (action === 'delete') {
+                        if (!confirm(`Удалить шаблон «${tName || 'без имени'}»? Действие необратимо.`)) return;
+                        try {
+                            const resp = await fetch(API.delete(id), {method: 'POST', headers: headersJson()});
+                            if (!resp.ok && resp.status !== 204) throw new Error(`Не удалось удалить (код ${resp.status})`);
+                            showToast('Шаблон удалён');
+                            await fetchAll();
+                        } catch (err) {
+                            showToast(err.message || 'Ошибка удаления', 'error');
+                        }
+                    }
+                });
+
+                btnNew.addEventListener('click', () => {
+                    form.reset();
+                    idEl.value = '';
+                    nameEl.disabled = false;
+                    titleEl.textContent = 'Новый шаблон';
+                    modal.show();
+                });
+
+                btnSearch.addEventListener('click', () => searchByName(searchInput.value.trim()));
+                searchInput.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        searchByName(searchInput.value.trim());
+                    }
+                });
+
+                // Сохранение
+                form.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    const payload = {
+                        id: idEl.value ? Number(idEl.value) : null,
+                        templateName: nameEl.value.trim(),
+                        subject: subjectEl.value.trim(),
+                        bodyHtml: bodyEl.value
+                    };
+                    if (!payload.templateName || !payload.subject || !payload.bodyHtml) {
+                        showToast('Заполните обязательные поля', 'warn');
+                        return;
+                    }
+                    try {
+                        let resp;
+                        if (payload.id) {
+                            resp = await fetch(API.update(payload.id), {
+                                method: 'POST',
+                                headers: headersJson(),
+                                body: JSON.stringify(payload)
+                            });
+                            if (!resp.ok) throw new Error(`Не удалось обновить (код ${resp.status})`);
+                            showToast('Шаблон обновлён');
+                        } else {
+                            resp = await fetch(API.create, {
+                                method: 'POST',
+                                headers: headersJson(),
+                                body: JSON.stringify(payload)
+                            });
+                            if (!resp.ok) throw new Error(`Не удалось создать (код ${resp.status})`);
+                            showToast('Шаблон создан');
+                        }
+                        modal.hide();
+                        await fetchAll();
+                    } catch (err) {
+                        showToast(err.message || 'Ошибка сохранения', 'error');
+                    }
+                });
+
+                // Предпросмотр из формы (без подстановок)
+                btnPreviewFromForm.addEventListener('click', () => {
+                    const subj = subjectEl.value ?? '';
+                    const body = bodyEl.value ?? '';
+                    if (!subj && !body) {
+                        showToast('Заполните тему и тело для предпросмотра', 'warn');
+                        return;
+                    }
+                    renderPreview(subj, body);
+                    previewModal.show();
+                });
+
+                // Автозагрузка на вкладке «Уведомления»
+                const pane = document.getElementById('pane-notifications');
+                const tabBtn = document.getElementById('tab-notifications');
+
+                function ensureLoadedOnce() {
+                    if (pane.dataset.loaded === '1') return;
+                    fetchAll().then(() => pane.dataset.loaded = '1');
+                }
+
+                if (tabBtn) tabBtn.addEventListener('shown.bs.tab', ensureLoadedOnce);
+                if (pane.classList.contains('show') && pane.classList.contains('active')) ensureLoadedOnce();
+
+            })();
+        });
+    </script>
+</div>

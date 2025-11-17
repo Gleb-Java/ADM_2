@@ -1,0 +1,510 @@
+<!-- templates/reestr/reestr_fragments/filters.html -->
+<section th:fragment="filters" id="fx-fragment" class="fx">
+    <style>
+        .fx { --radius:14px; font-size:.92rem; }
+        .fx .surface{ background:#fff; border:1px solid var(--bs-border-color); border-radius:var(--radius); }
+        .fx .skeleton{ position:relative; overflow:hidden; background:#e9ecef; }
+        .fx .skeleton::after{ content:""; position:absolute; inset:0;
+            background:linear-gradient(90deg,transparent,rgba(255,255,255,.45),transparent);
+            transform:translateX(-100%); animation:fx-shine 1.2s infinite; }
+        @keyframes fx-shine { 100% { transform:translateX(100%);} }
+        @media (min-width: 768px){ .fx .sticky { position: sticky; top: .75rem; } }
+        .fx .cell-center { text-align:center; width: 90px; }
+        .fx table thead th {
+            text-align: center;
+            vertical-align: middle;
+        }
+    </style>
+
+    <!-- Верхняя панель: выбор пресета + размер страницы -->
+    <div class="d-flex align-items-center justify-content-between mb-3">
+        <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-funnel text-primary" style="font-size:1.1rem;"></i>
+            <h5 class="mb-0">Фильтры и результаты</h5>
+        </div>
+        <div class="d-flex align-items-center gap-2" style="max-width:640px; width:100%;">
+            <label for="cf-preset" class="text-secondary small mb-0">Пресет:</label>
+            <select id="cf-preset" class="form-select form-select-sm" style="max-width:320px;">
+                <option value="" selected>Выберите фильтр</option>
+                <option value="cf">Договоры на печать</option>
+                <option value="dp">Подготовка документов</option>
+            </select>
+            <label for="fx-size" class="text-secondary small mb-0 ms-2">На странице</label>
+            <select id="fx-size" class="form-select form-select-sm" style="max-width:120px;">
+                <option value="25">25</option>
+                <option value="50" selected>50</option>
+                <option value="100">100</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <!-- Левая колонка: динамическая форма фильтров -->
+        <div class="col-lg-3">
+            <div id="fx-filters" class="surface p-3 card-rounded sticky"></div>
+        </div>
+
+        <!-- Правая колонка: единая таблица -->
+        <div class="col-lg-9">
+            <div class="surface">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <colgroup id="fx-colgroup"></colgroup>
+                        <thead class="table-light">
+                        <tr id="fx-thead"></tr>
+                        </thead>
+                        <tbody id="fx-tbody"></tbody>
+                    </table>
+                </div>
+
+                <!-- пустое состояние -->
+                <div id="fx-empty" class="text-center py-5 d-none">
+                    <div class="mb-2"><i class="bi bi-inboxes text-secondary" style="font-size:2rem;"></i></div>
+                    <div class="fw-semibold">Ничего не найдено</div>
+                    <div class="text-secondary small">Попробуйте перелистнуть страницы или изменить размер страницы</div>
+                </div>
+
+                <!-- панель управления -->
+                <div class="d-flex align-items-center justify-content-between p-3">
+                    <div class="text-secondary small">
+                        Стр. <span id="fx-page">1</span> из <span id="fx-pages">1</span>
+                        <span class="ms-2">• всего: <span id="fx-total">0</span></span>
+                    </div>
+                    <div class="btn-group">
+                        <button class="btn btn-outline-secondary btn-sm" id="fx-prev"><i class="bi bi-chevron-left"></i></button>
+                        <button class="btn btn-outline-secondary btn-sm" id="fx-next"><i class="bi bi-chevron-right"></i></button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (() => {
+            const root = document.getElementById('fx-fragment'); if (!root) return;
+            const $ = (sel, r=root) => r.querySelector(sel);
+
+            // refs
+            const presetSel = $('#cf-preset');
+            const sizeSel   = $('#fx-size');
+            const filtersBox= $('#fx-filters');
+
+            const thead = $('#fx-thead');
+            const colgroup = $('#fx-colgroup'); // <— добавили
+            const tbody = $('#fx-tbody');
+            const empty = $('#fx-empty');
+
+            const pageEl = $('#fx-page');
+            const pagesEl= $('#fx-pages');
+            const totalEl= $('#fx-total');
+            const prev   = $('#fx-prev');
+            const next   = $('#fx-next');
+
+
+
+            const state = {
+                preset: presetSel.value, // 'cf' | 'dp'
+                page: 0,
+                size: Number(sizeSel.value) || 50,
+                loaded: false
+            };
+
+
+
+            const money = v => new Intl.NumberFormat('ru-RU').format(+v || 0) + ' ₽';
+            const boolIcon = ok => ok
+                ? '<i class="bi bi-check-lg text-success" aria-label="Да"></i>'
+                : '<i class="bi bi-x-lg text-danger" aria-label="Нет"></i>';
+            const fmtDate = (v) => {
+                if (!v) return '—';
+                const [y,m,d] = String(v).split('-');
+                return (y && m && d) ? `${d}.${m}.${y}` : v;
+            };
+
+            const mapPayment = k => ({
+                FULL_PREPAYMENT: 'Полная предоплата',
+                PARTIAL_30_70:   '30/70',
+                PARTIAL_50_50:   '50/50',
+                FULL_POSTPAYMENT:'Постоплата'
+            }[k] || (k ?? '—'));
+
+            const getPaymentKey = (c) => {
+                if (typeof c?.paymentStatus === 'string') return c.paymentStatus;
+                if (typeof c?.status === 'string') return c.status;
+                if (c?.paymentStatus?.code) return c.paymentStatus.code;
+                if (c?.status?.code) return c.status.code;
+                if (c?.paymentStatus?.displayName) return c.paymentStatus.displayName;
+                if (c?.status?.displayName) return c.status.displayName;
+                return c?.paymentStatus ?? c?.status ?? '—';
+            };
+
+            // ---- конфиги пресетов ----
+            const presets = {
+                // Договоры на печать (Contract)
+                cf: {
+                    endpoint: '/reestr/filterContractsForPrinting',
+                    setHeader() {
+                        // 1,3,4,5 = 1/12; 2 = авто
+                        colgroup.innerHTML = `
+        <col style="width:10%">
+        <col>
+        <col style="width:10%">
+        <col style="width:10%">
+        <col style="width:10%">
+      `;
+                        thead.innerHTML = `
+        <th>Договор</th>
+        <th>Организация</th>
+        <th>Статус оплаты</th>
+        <th class="text-end">Цена</th>
+        <th class="text-end">Долг</th>
+      `;
+                    },
+                    renderRows(items) {
+                        return items.map(c => {
+                            const label =
+                                (c.type?.displayName ? c.type.displayName + (c.number ? '-' : '') :
+                                    (c.type ? String(c.type) + (c.number ? '-' : '') : '')) + (c.number ?? '');
+                            const orgName = c.organization?.name ?? '—';
+                            const pay = mapPayment(getPaymentKey(c));
+                            return `
+          <tr>
+            <td>${c.id ? `<a class="text-decoration-none" href="/contract_info?id=${c.id}">${label || '—'}</a>` : (label || '—')}</td>
+            <td>${orgName}</td>
+            <td>${pay}</td>
+            <td class="text-end">${money(c.totalPrice)}</td>
+            <td class="text-end">${money(c.debt)}</td>
+          </tr>
+        `;
+                        }).join('');
+                    },
+                    skeleton() {
+                        return `
+        <tr>
+          <td><div class="skeleton" style="height:16px;width:120px;border-radius:6px;"></div></td>
+          <td><div class="skeleton" style="height:16px;width:180px;border-radius:6px;"></div></td>
+          <td><div class="skeleton" style="height:16px;width:120px;border-radius:6px;"></div></td>
+          <td class="text-end"><div class="skeleton" style="height:16px;width:80px;border-radius:6px;display:inline-block;"></div></td>
+          <td class="text-end"><div class="skeleton" style="height:16px;width:60px;border-radius:6px;display:inline-block;"></div></td>
+        </tr>`;
+                    },
+                    buildFilters() {
+                        filtersBox.innerHTML = `
+        <form id="fx-form" class="vstack gap-3">
+          <div>
+            <label for="cf-q" class="form-label">Поиск</label>
+            <input id="cf-q" name="q" type="text" class="form-control form-control-sm" placeholder="№ договора, организация…">
+          </div>
+          <div>
+            <label class="form-label">Статус оплаты</label>
+            <select id="cf-paymentStatuses" name="paymentStatuses" class="form-select form-select-sm" multiple size="4">
+              <option value="FULL_PREPAYMENT">Полная предоплата</option>
+              <option value="PARTIAL_30_70">30/70</option>
+              <option value="PARTIAL_50_50">50/50</option>
+              <option value="FULL_POSTPAYMENT">Постоплата</option>
+            </select>
+            <div class="form-text">Можно выбрать несколько</div>
+          </div>
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="cf-fullyPaid" name="fullyPaid">
+            <label class="form-check-label" for="cf-fullyPaid">Полностью оплачен</label>
+          </div>
+        </form>
+        <div class="row g-2 mt-2">
+          <div class="col-7"><button id="fx-apply" type="button" class="btn btn-primary btn-sm w-100"><i class="bi bi-search me-1"></i> Применить</button></div>
+          <div class="col-5"><button id="fx-reset" type="button" class="btn btn-outline-secondary btn-sm w-100">Сбросить</button></div>
+        </div>
+        <div class="text-secondary small mt-2">Пока демо — в запрос не отправляется.</div>
+      `;
+                        wireFilterButtons();
+                    }
+
+                },
+
+
+                // Подготовка документов (ContractStudent)
+                dp: {
+                    endpoint: '/reestr/filterDocumentPreparationForPrinting',
+                    setHeader() {
+                        // 1,3,4,5,6 = 1/12; 2 = авто; 7 — узкая
+                        colgroup.innerHTML = `
+        <col style="width:8.3333%">
+        <col>
+        <col style="width:8.3333%">
+        <col style="width:8.3333%">
+        <col style="width:8.3333%">
+        <col style="width:8.3333%">
+        <col style="width:1%">
+      `;
+                        thead.innerHTML = `
+        <th>ФИО</th>
+        <th>Курс</th>
+        <th>Дата окончания</th>
+        <th>Номер договора</th>
+        <th class="cell-center">Документы</th>
+        <th class="cell-center">Оригинал</th>
+        <th class="cell-center">Оплата</th>
+      `;
+                    },
+
+                    renderRows(items) {
+                        const buildFio = cs => [cs.studentLastName, cs.studentFirstName, cs.studentPatronymic].filter(Boolean).join(' ') || '—';
+                        const courseName = cs => cs.contract?.course?.courseName || cs.contract?.course?.name || '—';
+                        const label = cs => {
+                            const t = cs.contract?.type?.displayName || cs.contract?.type || '';
+                            const n = cs.contract?.number || '';
+                            return (!t && !n) ? '—' : t + (n ? '-' : '') + n;
+                        };
+
+                        return items.map(cs => {
+                            const docsOk  = !!cs.documentsApproved;
+                            const origOk = String(cs.contract?.trackNumber ?? '').trim().length > 0;
+                            const paidOk = ((n) => Number.isFinite(n) && n <= 0)(Number(cs.contract?.debt));
+
+                            const studentId   = cs.student?.id;
+                            const contractId  = cs.contract?.id;
+
+                            // ссылки «как на той странице»
+                            const fioCell = studentId
+                                ? `<a class="text-decoration-none" href="/student_info?id=${studentId}${contractId ? `&selectedContractId=${contractId}` : ''}">${buildFio(cs)}</a>`
+                                : buildFio(cs);
+
+                            const contractCellLabel = label(cs);
+                            const contractCell = contractId && contractCellLabel !== '—'
+                                ? `<a class="text-decoration-none" href="/contract_info?id=${contractId}">${contractCellLabel}</a>`
+                                : contractCellLabel;
+
+                            return `
+      <tr>
+        <td>${fioCell}</td>
+        <td>${courseName(cs)}</td>
+        <td>${fmtDate(cs.contract?.graduationDate)}</td>
+        <td>${contractCell}</td>
+        <td class="cell-center" title="${docsOk ? 'Проверены' : 'Не проверены'}">${boolIcon(docsOk)}</td>
+        <td class="cell-center" title="${origOk ? 'Есть оригинал' : 'Нет оригинала'}">${boolIcon(origOk)}</td>
+        <td class="cell-center" title="${paidOk ? 'Оплачено' : 'Есть долг'}">${boolIcon(paidOk)}</td>
+      </tr>
+    `;
+                        }).join('');
+                    },
+                    skeleton() {
+                        return `
+        <tr>
+          <td><div class="skeleton" style="height:16px;width:200px;border-radius:6px;"></div></td>
+          <td><div class="skeleton" style="height:16px;width:160px;border-radius:6px;"></div></td>
+          <td><div class="skeleton" style="height:16px;width:110px;border-radius:6px;"></div></td>
+          <td><div class="skeleton" style="height:16px;width:140px;border-radius:6px;"></div></td>
+          <td class="cell-center"><div class="skeleton" style="height:16px;width:36px;border-radius:6px;display:inline-block;"></div></td>
+          <td class="cell-center"><div class="skeleton" style="height:16px;width:36px;border-radius:6px;display:inline-block;"></div></td>
+          <td class="cell-center"><div class="skeleton" style="height:16px;width:36px;border-radius:6px;display:inline-block;"></div></td>
+        </tr>`;
+                    },
+                    buildFilters() {
+                        filtersBox.innerHTML = `
+        <form id="fx-form" class="vstack gap-3">
+          <div>
+            <label for="dp-q" class="form-label">Поиск</label>
+            <input id="dp-q" name="q" type="text" class="form-control form-control-sm" placeholder="ФИО, № договора, организация…">
+          </div>
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="dp-docsApproved" name="docsApproved">
+            <label class="form-check-label" for="dp-docsApproved">Документы проверены</label>
+          </div>
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="dp-hasOriginal" name="hasOriginal">
+            <label class="form-check-label" for="dp-hasOriginal">Оригинал договора</label>
+          </div>
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="dp-fullyPaid" name="fullyPaid">
+            <label class="form-check-label" for="dp-fullyPaid">Полная оплата</label>
+          </div>
+        </form>
+        <div class="row g-2 mt-2">
+          <div class="col-7"><button id="fx-apply" type="button" class="btn btn-primary btn-sm w-100"><i class="bi bi-search me-1"></i> Применить</button></div>
+          <div class="col-5"><button id="fx-reset" type="button" class="btn btn-outline-secondary btn-sm w-100">Сбросить</button></div>
+        </div>
+        <div class="text-secondary small mt-2">Пока демо — в запрос не отправляется.</div>
+      `;
+                        wireFilterButtons();
+                    }
+                }
+            };
+
+            function collectFilterParams() {
+                const params = {};
+                if (state.preset === 'cf') {
+                    const q = $('#cf-q')?.value?.trim();
+                    const paid = $('#cf-fullyPaid')?.checked;
+
+                    // ⬇️ новый код: собираем статусы из мультиселекта
+                    const statuses = Array.from($('#cf-paymentStatuses')?.selectedOptions || [])
+                        .map(o => o.value);
+                    if (statuses.length) params.paymentStatuses = statuses.join(',');
+
+                    if (q) params.requests = q;
+                    if (paid) params.paidOk = true;
+
+                } else if (state.preset === 'dp') {
+                    const q = $('#dp-q')?.value?.trim();
+                    const docs = $('#dp-docsApproved')?.checked;
+                    const orig = $('#dp-hasOriginal')?.checked;
+                    const paid = $('#dp-fullyPaid')?.checked;
+                    if (q) params.requests = q;
+                    if (docs) params.docsOk = true;
+                    if (orig) params.origOk = true;
+                    if (paid) params.paidOk = true;
+                }
+                return params;
+            }
+
+            function resetUiToIdle() {
+                // слева — подсказка вместо формы
+                filtersBox.innerHTML = `
+    <div class="text-muted small">
+      Выберите пресет вверху, чтобы увидеть фильтры.
+    </div>
+  `;
+                // справа — пустая таблица и пустое состояние
+                colgroup.innerHTML = '';
+                thead.innerHTML = '';
+                tbody.innerHTML = '';
+                empty.classList.remove('d-none');
+
+                pageEl.textContent = '—';
+                pagesEl.textContent = '—';
+                totalEl.textContent = '0';
+                prev.disabled = true;
+                next.disabled = true;
+            }
+
+            function showSkeleton() {
+                empty.classList.add('d-none');
+                const sk = presets[state.preset].skeleton();
+                tbody.innerHTML = Array.from({length: Math.min(state.size, 10)}).map(() => sk).join('');
+            }
+
+            function renderRows(items) {
+                if (!items.length) {
+                    tbody.innerHTML = '';
+                    empty.classList.remove('d-none');
+                    return;
+                }
+                empty.classList.add('d-none');
+                tbody.innerHTML = presets[state.preset].renderRows(items);
+            }
+
+            async function fetchPage() {
+                showSkeleton();
+
+                const endpoint = presets[state.preset].endpoint;
+                const qs = new URLSearchParams({ page: state.page, size: state.size });
+
+                // +++ NEW: добавляем параметры фильтрации, если они заданы
+                const extra = collectFilterParams();
+                Object.entries(extra).forEach(([k, v]) => {
+                    if (v !== undefined && v !== null && String(v).trim() !== '') {
+                        qs.set(k, String(v));
+                    }
+                });
+
+                const url = `${endpoint}?${qs.toString()}`;
+
+                console.groupCollapsed('[filters unified] GET', state.preset.toUpperCase(), url);
+                try {
+                    const res = await fetch(url, { method:'GET', headers:{ 'Accept':'application/json' }, credentials:'same-origin' });
+                    const ct = res.headers.get('content-type') || '';
+                    console.log('status:', res.status, res.statusText);
+                    console.log('content-type:', ct);
+                    console.log('headers:', Object.fromEntries(res.headers.entries()));
+                    const raw = await res.text();
+                    console.log('raw body:', raw);
+
+                    if (!res.ok) {
+                        try { console.error('error json:', JSON.parse(raw)); } catch {}
+                        throw new Error(`HTTP ${res.status}`);
+                    }
+
+                    let page;
+                    try { page = JSON.parse(raw); }
+                    catch (e) { console.error('JSON parse error:', e); throw e; }
+                    console.log('parsed page:', page);
+
+                    const items = page.content ?? [];
+                    renderRows(items);
+
+                    const number     = page.number ?? state.page ?? 0;
+                    const totalPages = page.totalPages ?? 1;
+                    const total      = page.totalElements ?? items.length;
+
+                    pageEl.textContent  = number + 1;
+                    pagesEl.textContent = totalPages;
+                    totalEl.textContent = total;
+
+                    prev.disabled = page.first === true || number <= 0;
+                    next.disabled = page.last  === true || number >= (totalPages - 1);
+                } catch (e) {
+                    console.error('fetchPage error:', e);
+                    const colSpan = (state.preset === 'cf') ? 5 : 7;
+                    tbody.innerHTML = `<tr><td colspan="${colSpan}" class="text-danger p-3">Ошибка загрузки данных</td></tr>`;
+                    empty.classList.add('d-none');
+                } finally {
+                    console.groupEnd();
+                }
+            }
+
+            // навешиваем обработчики кнопок формы каждый раз, когда строим фильтры
+            function wireFilterButtons() {
+                const formEl = $('#fx-form');
+                const applyBtn = $('#fx-apply');
+                const resetBtn = $('#fx-reset');
+                if (applyBtn) applyBtn.addEventListener('click', () => {
+                    const data = {};
+                    formEl.querySelectorAll('input,select').forEach(el => {
+                        if (el.type === 'checkbox') data[el.name || el.id] = el.checked;
+                        else if (el.multiple) data[el.name || el.id] = Array.from(el.selectedOptions).map(o => o.value);
+                        else data[el.name || el.id] = el.value?.trim();
+                    });
+                    console.log('[filters unified] apply (demo only):', state.preset, data);
+                    state.page = 0;
+                    fetchPage();
+                });
+                if (resetBtn) resetBtn.addEventListener('click', () => {
+                    formEl.reset();
+                    state.page = 0;
+                    console.log('[filters unified] reset (demo)');
+                    fetchPage();
+                });
+            }
+
+            // события верхней панели
+            sizeSel.addEventListener('change', () => {
+                state.size = Number(sizeSel.value) || 50;
+                state.page = 0;
+                fetchPage();
+            });
+            prev.addEventListener('click', () => { if (state.page > 0) { state.page--; fetchPage(); } });
+            next.addEventListener('click', () => { state.page++; fetchPage(); });
+
+            presetSel.addEventListener('change', () => {
+                state.preset = presetSel.value;  // '' | 'cf' | 'dp'
+                state.page = 0;
+                state.loaded = false;
+
+                if (!state.preset) {
+                    resetUiToIdle();
+                    return;
+                }
+
+                presets[state.preset].setHeader();
+                presets[state.preset].buildFilters();
+
+                fetchPage();  // ← не вызываем автоматически
+            });
+
+            // начальная инициализация
+            presets[state.preset].setHeader();
+            presets[state.preset].buildFilters();
+            fetchPage();
+        })();
+    </script>
+</section>

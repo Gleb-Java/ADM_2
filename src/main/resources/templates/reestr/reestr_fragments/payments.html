@@ -1,0 +1,1209 @@
+<style>
+    /* Небольшая стилизация контейнера: левая часть 2/3, правая 1/3 */
+    .payments-container {
+        display: flex;
+        gap: 1rem;
+        align-items: flex-start;
+    }
+    .payments-main {
+        flex: 0 0 66.6666%;
+    }
+
+    .payments-container { display:flex; gap:1rem; align-items:flex-start; }
+
+    .payments-main { flex:0 0 66.6666%; }
+
+    #sidePanel{
+        border:1px dashed #dee2e6;
+        border-radius:.375rem;
+        padding:.75rem;
+        background:#fafafa;
+        max-height:min(100vh, calc(100vh - 2rem)); /* не выше половины экрана */
+        overflow:auto;                              /* прокрутка внутри панели */
+    }
+
+    @media (max-width: 576px){
+        .btn-group[role="group"] .btn { padding-inline: .75rem; }
+    }
+</style>
+
+<div class="tab-surface">
+    <!-- Заголовок -->
+    <h5 class="mb-3">Загрузка платежей</h5>
+    <!-- Поле + кнопка в одну линию -->
+    <div class="row g-2 align-items-end mb-3">
+        <div class="col-md-8 col-lg-9">
+            <input type="file" id="paymentFileInput" accept=".txt" class="form-control" />
+        </div>
+        <div class="col-md-auto">
+            <button id="processPaymentsBtn" class="btn btn-primary w-100">
+                Обработать файл
+            </button>
+        </div>
+    </div>
+
+    <!-- Две колонки: слева таблица, справа панель -->
+    <div class="row g-3 align-items-stretch" id="paymentsGrid">
+        <!-- Левая колонка: таблица -->
+        <div class="col-lg-8">
+
+            <!-- Переключатель -->
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <div class="btn-group" role="group" aria-label="Переключение таблиц">
+                    <input type="radio" class="btn-check" name="paymentsView" id="viewNew" autocomplete="off" checked>
+                    <label class="btn btn-outline-primary" for="viewNew">
+                        Новые&nbsp;<span class="badge text-bg-primary" id="countNew">0</span>
+                    </label>
+
+                    <input type="radio" class="btn-check" name="paymentsView" id="viewExisting" autocomplete="off">
+                    <label class="btn btn-outline-secondary" for="viewExisting">
+                        Загруженные&nbsp;<span class="badge text-bg-secondary" id="countExisting">0</span>
+                    </label>
+                </div>
+
+                <div class="text-muted small ms-2 d-none d-lg-block">Alt+1 — Новые, Alt+2 — Загруженные</div>
+            </div>
+
+            <div class="tab-content">
+                <!-- Новые (редактируемые) -->
+                <div id="tabNew" >
+                    <div id="newPaymentsTableWrapper" class="table-responsive d-none">
+                        <table class="table table-hover align-middle mb-0" id="newPaymentsTable" style="table-layout:fixed;">
+                            <colgroup>
+                                <col style="width:7rem;">
+                                <col style="width:5rem;">
+                                <col style="width:5rem;">
+                                <col style="width:14rem;">
+                                <col style="width:17rem;">
+                            </colgroup>
+                            <thead class="table-light">
+                            <tr>
+                                <th>Номер договора</th>
+                                <th>Сумма платежа</th>
+                                <th>Дата платежа</th>
+                                <th>Плательщик</th>
+                                <th>Назначение платежа</th>
+                            </tr>
+                            </thead>
+                            <tbody id="newPaymentsTableBody"></tbody>
+                        </table>
+
+                        <div class="pt-2">
+                            <button id="confirmPaymentsBtn" class="btn btn-success">Подтвердить новые платежи</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Уже загруженные (read-only) -->
+                <div id="tabExisting" class="d-none">
+                    <div id="existingPaymentsTableWrapper" class="table-responsive d-none">
+                        <table class="table table-hover align-middle mb-0" id="existingPaymentsTable" style="table-layout:fixed;">
+                            <colgroup>
+                                <col style="width:7rem;">
+                                <col style="width:5rem;">
+                                <col style="width:5rem;">
+                                <col style="width:14rem;">
+                                <col style="width:17rem;">
+                            </colgroup>
+                            <thead class="table-light">
+                            <tr>
+                                <th>Номер договора</th>
+                                <th>Сумма платежа</th>
+                                <th>Дата платежа</th>
+                                <th>Плательщик</th>
+                                <th>Назначение платежа</th>
+                            </tr>
+                            </thead>
+                            <tbody id="existingPaymentsTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- Правая колонка: липкая панель (всегда видна, но пустая до выбора строки) -->
+        <div class="col-lg-4 d-none" id="sideCol">
+            <div class="sticky-top" style="top: 1rem;">
+                <div id="sidePanel" class="tab-surface p-3 overflow-auto" style="max-height:100vh;">
+                    <!-- Детали выбранного договора -->
+                    <div id="contractDetails" class="mb-3">
+                        <div class="text-muted small">
+                            Выберите строку в таблице слева и начните вводить «ЮИ-номер» — здесь появится поиск и детали договора.
+                        </div>
+                    </div>
+                    <!-- Поиск договоров (изначально выключен, включится при выборе строки) -->
+                    <div id="contractPicker">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <strong class="small">Поиск договоров</strong>
+                            <span class="small text-muted">GET /contract_getAll</span>
+                        </div>
+                        <div class="input-group input-group-sm mb-2">
+                            <span class="input-group-text"><i class="bi bi-search"></i></span>
+                            <input id="contractSearchInput" type="search" class="form-control" placeholder="Тип/номер/ФИО/орг..." disabled>
+                        </div>
+                        <div id="contractResults" class="list-group" style="max-height: 240px; overflow:auto;"></div>
+                        <ul id="contractResultsPag" class="pagination pagination-sm justify-content-center mt-2 mb-0"></ul>
+                        <div class="form-text mt-2">
+                            Клик по результату подставит <code>ТИП-НОМЕР</code> в активную строку.
+                            <br><em>Примечание:</em> создаются только платежи типа <strong>ЮИ</strong>.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+ <!-- Простое кастомное уведомление (показываем в правом верхнем углу) -->
+<div id="payments-toast" style="position:fixed; top:1rem; right:1rem; z-index:1080; display:none;"></div>
+
+<!-- Модальное окно с результатами -->
+<div class="modal fade" id="paymentsResultModal" tabindex="-1" aria-labelledby="paymentsResultModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="paymentsResultModalLabel">Результаты обработки платежей</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body">
+                <div id="createdPaymentsSection">
+                    <h6>Созданные платежи</h6>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-bordered" id="createdPaymentsTable">
+                            <thead class="table-light">
+                            <tr>
+                                <th>Договор</th>
+                                <th>Сумма платежа</th>
+                                <th>Дата платежа</th>
+                                <th>Долг по договору</th>
+                            </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+                    <div id="skippedPaymentsSection" class="mt-4" style="display:none;"><h6>Пропущенные платежи</h6>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-bordered" id="skippedPaymentsTable">
+                                <thead class="table-light">
+                                <tr>
+                                    <th>Договор</th>
+                                    <th>Сумма платежа</th>
+                                    <th>Дата платежа</th>
+                                    <th>Причина</th>
+                                </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                <hr>
+                <pre id="rawServerResponse" style="background:#f8f9fa;padding:8px;border-radius:4px;display:none;white-space:pre-wrap;max-height:200px;overflow:auto"></pre>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Закрыть</button>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+
+    const paymentFileInput = document.getElementById('paymentFileInput');
+    const processBtn = document.getElementById('processPaymentsBtn');
+    const newPaymentsTableWrapper = document.getElementById('newPaymentsTableWrapper');
+    const newPaymentsTableBody    = document.getElementById('newPaymentsTableBody');
+    const existingPaymentsTableWrapper = document.getElementById('existingPaymentsTableWrapper');
+    const existingPaymentsTableBody    = document.getElementById('existingPaymentsTableBody');
+    const confirmBtn = document.getElementById('confirmPaymentsBtn');
+    const toastBox = document.getElementById('payments-toast');
+    const sideCol = document.getElementById('sideCol');
+
+
+    const viewNewInput  = document.getElementById('viewNew');
+    const viewExInput   = document.getElementById('viewExisting');
+    const countNewBadge = document.getElementById('countNew');
+    const countExBadge  = document.getElementById('countExisting');
+    const tabNew        = document.getElementById('tabNew');
+    const tabExisting   = document.getElementById('tabExisting');
+
+    // parsedPayments — массив объектов, полученных при пар
+    // синге файла
+    // каждый элемент: { paymentNumber, receivedAt, amount, payer, contractType, contractNum, _missingMatch }
+    // contractType: 'ЮИ' or null (if not found). ANY other types are discarded at parse time.
+    let parsedPayments   = [];   // всё из файла (как и раньше)
+    let newPayments      = [];   // нет в БД (редактируемые)
+    let existingPayments = [];   // уже есть в БД (read-only)
+
+    let activeContractRowIndex = null;
+    // --- парсер: теперь НЕ выбрасываем платежи без найденного договора, но полностью отбрасываем не-ЮИ ---
+    // --- парсер: теперь полностью отбрасываем все платежи, где есть явная ссылка на НЕ-ЮИ договор ---
+    // если нет ни одной ссылки на договор — показываем как missing ('-') в конце,
+    // если найдена ЮИ — включаем как валидный платеж
+    function parsePayments(fileText) {
+        console.log('reestr: Начало парсинга файла...');
+        let text = fileText.replace(/^\uFEFF/, ''); // удаляем BOM
+        text = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+        const sectionRegex = /СекцияДокумент=Платежное поручение[\s\S]*?КонецДокумента/gi;
+        const sections = text.match(sectionRegex) || [];
+        console.log('reestr: Найдено секций (всего):', sections.length);
+        const payments = [];
+
+        // вспомогательные регэкспы (Unicode + регистронезависимые)
+        const reYI = /(^|[^\p{L}])ЮИ[\s\-\/–]*0*(\d{2,6})\b/iu;
+        // «другие» коды вида АБВ-12345 или АБ-2025/192 (с дефисом обязательно, чтобы не ловить ИНН/КПП и пр.)
+        const reOtherCode = /\b([A-ZА-Я]{1,5})\s*[-–]\s*\d{2,6}(?:\/\d{1,6})?\b/iu;
+        // «дог/ДОГ./договор … № …» — если после «дог…» не ЮИ, считаем не-ЮИ ссылкой
+        const reDog = /\bдог(?:\.|ов|овор)?\.?\s*№?\s*([A-ZА-Я]{1,5}\s*[-–]?\s*\d+(?:\/\d+)?|\d{3,})/iu;
+
+        sections.forEach((section, index) => {
+            console.log(`reestr: Парсинг секции #${index + 1}`);
+
+            const getField = (fieldName) => {
+                const regex = new RegExp(fieldName + '=([^\\n\\r]*)', 'i');
+                const m = section.match(regex);
+                return m ? m[1].trim() : '';
+            };
+
+            const paymentNumber = getField('Номер');
+            const date = getField('Дата');
+            const amountStr = getField('Сумма');
+            const payer = getField('Плательщик');
+            const purposeRaw = getField('НазначениеПлатежа') || '';
+            const purpose = purposeRaw.replace(/\s+/g, ' ').trim();
+
+            console.log('Номер:', paymentNumber, 'Назначение:', purpose ? purpose.substring(0, 140) : '');
+
+            if (!paymentNumber) {
+                console.log('Пропущено — нет номера платежа');
+                return;
+            }
+
+            let amount = 0;
+            if (amountStr) {
+                amount = parseFloat(amountStr.replace(',', '.').replace(/\s/g, '')) || 0;
+            }
+
+            // 1) Если есть ЮИ — извлекаем сразу
+            const yiMatch = purpose.match(reYI);
+
+            // 2) Проверяем наличие явных НЕ-ЮИ ссылок:
+            //    2.1) Любой "КОД-ЧИСЛО[/ЧИСЛО]" с дефисом, где КОД != ЮИ
+            let hasOtherCode = false;
+            const otherCode = purpose.match(reOtherCode);
+            if (otherCode) {
+                const prefix = (otherCode[1] || '').toUpperCase();
+                if (prefix !== 'ЮИ') hasOtherCode = true;
+            }
+
+            //    2.2) "дог/ДОГ./договор … № …" — если после «дог…» не «ЮИ-xxxxx», тоже считаем НЕ-ЮИ
+            let dogIsNonYI = false;
+            const dogMatch = purpose.match(reDog);
+            if (dogMatch) {
+                const token = (dogMatch[1] || '').replace(/\s+/g, '').toUpperCase();
+                // допустимы формы: "ЮИ-12345", "ЮИ12345", "ЮИ/12345"
+                if (!/^ЮИ[-–\/]?\d+/.test(token)) {
+                    dogIsNonYI = true;
+                }
+            }
+            // 3) Решение:
+            //    Если нашлись явные НЕ-ЮИ ссылки — полностью игнорируем платёж
+            if (hasOtherCode || dogIsNonYI) {
+                console.log(`Платёж #${paymentNumber} отброшен: найдена ссылка на другой тип договора (не ЮИ).`);
+                return;
+            }
+
+            //    Если ЮИ найден — добавляем как валидный ЮИ
+            if (yiMatch) {
+                const contractNum = (yiMatch[2] || '').padStart(5, '0');
+                payments.push({
+                    paymentNumber: paymentNumber,
+                    receivedAt: date,
+                    amount: amount,
+                    payer: payer,
+                    contractType: 'ЮИ',
+                    contractNum: contractNum,
+                    _missingMatch: false,
+                    purposeOriginal: purposeRaw,      // ← добавили
+                    purposeNormalized: purpose        // ← добавили (для красивого вывода)
+                });
+
+                console.log(`Успешно найден договор ЮИ-${contractNum} в платеже #${paymentNumber}`);
+                return;
+            }
+
+            //    Если никаких ссылок на договоры нет — добавляем как "missing" (покажем в конце с "-")
+            payments.push({
+                paymentNumber: paymentNumber,
+                receivedAt: date,
+                amount: amount,
+                payer: payer,
+                contractType: null,
+                contractNum: null,
+                _missingMatch: true,
+                purposeOriginal: purposeRaw,      // ← добавили
+                purposeNormalized: purpose        // ← добавили
+            });
+            console.log(`Платёж #${paymentNumber}: договор не распознан, сохранён как missing.`);
+        });
+        console.log('reestr: Парсинг завершён. Найдено платежей:', payments.length);
+        return payments;
+    }
+
+    function setView(mode, { persist = true } = {}) {
+        const showNew = mode === 'new';
+
+        // показать/скрыть контейнеры таблиц
+        tabNew.classList.toggle('d-none', !showNew);
+        tabExisting.classList.toggle('d-none', showNew);
+
+        // подсветка переключателя
+        viewNewInput.checked = showNew;
+        viewExInput.checked  = !showNew;
+
+        if (showNew) {
+            // показываем правую панель только если есть данные
+            if ((newPayments.length || existingPayments.length) && sideCol) {
+                sideCol.classList.remove('d-none');
+            }
+        } else {
+            // уходим на "Загруженные" → панель спрятать, активную ячейку "разактивировать"
+            if (sideCol) sideCol.classList.add('d-none');
+
+            // снять фокус с редактируемого инпута, если он в таблице "Новые"
+            const activeEl = document.activeElement;
+            if (activeEl && activeEl.closest('#newPaymentsTable')) activeEl.blur();
+
+            // забыть индекс активной строки
+            activeContractRowIndex = null;
+
+            clearRightPanel();
+
+        }
+
+        if (persist) try { localStorage.setItem('paymentsView', mode); } catch {}
+    }
+
+    function refreshCounts() {
+        countNewBadge.textContent = String(newPayments.length || 0);
+        countExBadge.textContent  = String(existingPayments.length || 0);
+    }
+
+    viewNewInput?.addEventListener('change', e => { if (e.target.checked) setView('new'); });
+    viewExInput?.addEventListener('change', e => { if (e.target.checked) setView('existing'); });
+
+    // Хоткеи Alt+1 / Alt+2
+    document.addEventListener('keydown', (e) => {
+        if (!e.altKey) return;
+        if (e.code === 'Digit1') { setView('new'); e.preventDefault(); }
+        if (e.code === 'Digit2') { setView('existing'); e.preventDefault(); }
+    });
+
+    // Прочитать файл в windows-1251 (обычно 1C)
+    function readFileAsText(file, encoding = 'windows-1251') {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = event => resolve(event.target.result);
+            reader.onerror = reject;
+            reader.readAsText(file, encoding);
+        });
+    }
+
+    // Всплывающее уведомление с кнопкой "Подробнее"
+    function showToast(message, type = 'info', detailsCallback = null) {
+        toastBox.innerHTML = '';
+        const bg = type === 'success' ? '#198754' : (type === 'error' ? '#dc3545' : '#0d6efd');
+        const node = document.createElement('div');
+        node.style.background = bg;
+        node.style.color = 'white';
+        node.style.padding = '12px 14px';
+        node.style.borderRadius = '8px';
+        node.style.boxShadow = '0 6px 18px rgba(0,0,0,.12)';
+        node.style.display = 'flex';
+        node.style.gap = '8px';
+        node.style.alignItems = 'center';
+        const text = document.createElement('div');
+        text.textContent = message;
+        node.appendChild(text);
+
+        if (typeof detailsCallback === 'function') {
+            const btn = document.createElement('button');
+            btn.className = 'btn btn-light btn-sm';
+            btn.textContent = 'Подробнее';
+            btn.onclick = () => detailsCallback();
+            node.appendChild(btn);
+        }
+
+        toastBox.appendChild(node);
+        toastBox.style.display = 'block';
+
+        setTimeout(() => {
+            toastBox.style.display = 'none';
+            toastBox.innerHTML = '';
+        }, 5000);
+    }
+
+    // Открыть bootstrap-модалку и заполнить таблицы
+    function openResultModal(responseJson) {
+        console.log('Полный JSON от сервера:', responseJson);
+        const rawBlock = document.getElementById('rawServerResponse');
+        rawBlock.textContent = JSON.stringify(responseJson, null, 2);
+        rawBlock.style.display = 'none';
+
+        const createdTbody = document.querySelector('#createdPaymentsTable tbody');
+        const skippedTbody = document.querySelector('#skippedPaymentsTable tbody');
+        createdTbody.innerHTML = '';
+        skippedTbody.innerHTML = '';
+
+        const createdArray = Array.isArray(responseJson.created) ? responseJson.created : [];
+        const skippedArray = Array.isArray(responseJson.skipped) ? responseJson.skipped : [];
+
+        // --- CREATED PAYMENTS ---
+        if (createdArray.length) {
+            createdArray.forEach(item => {
+                const tr = document.createElement('tr');
+
+                const amountStr = Number(item.amount).toFixed(2);
+                const debtNum   = Number(item.newDebt);
+                const debtStr   = Number.isFinite(debtNum)
+                    ? (debtNum < 0 ? `переплата: ${Math.abs(debtNum).toFixed(2)}` : debtNum.toFixed(2))
+                    : '—';
+
+                tr.innerHTML = `<td>${item.contract}</td>
+                        <td>${amountStr}</td>
+                        <td>${item.date ?? '—'}</td>
+                        <td>${debtStr}</td>`;
+                createdTbody.appendChild(tr);
+            });
+            document.getElementById('createdPaymentsSection').style.display = 'block';
+        } else {
+            document.getElementById('createdPaymentsSection').style.display = 'none';
+        }
+            // --- SKIPPED PAYMENTS ---
+        if (skippedArray.length) {
+            skippedArray.forEach(item => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td>${item.contract}</td>
+                           <td>${Number(item.amount).toFixed(2)}</td>
+                           <td>${item.date ?? '—'}</td>
+                           <td>${item.cause ?? '—'}</td>`;
+                skippedTbody.appendChild(tr);
+            });
+            document.getElementById('skippedPaymentsSection').style.display = 'block';
+        } else {
+            document.getElementById('skippedPaymentsSection').style.display = 'none';
+        }
+        const modalEl = document.getElementById('paymentsResultModal');
+        const bsModal = new bootstrap.Modal(modalEl, {});
+        bsModal.show();
+    }
+    processBtn.addEventListener('click', async () => {
+        const file = paymentFileInput.files[0];
+        if (!file) { alert('Выберите файл'); return; }
+
+        try {
+            let text = await readFileAsText(file, 'windows-1251');
+            console.log('Файл прочитан, длина:', text.length);
+            const payments = parsePayments(text);
+
+            if (!payments.length) {
+                alert('Не найдено платежей');
+                return;
+            }
+
+            // parsedPayments включает:
+            //  - записи с contractType === 'ЮИ' (валидные для отправки)
+            //  - записи с contractType === null и _missingMatch === true (показываем в конце таблицы)
+            parsedPayments = payments.filter(p => p !== null);
+
+            // Исключаем из parsedPayments сразу записи, у которых в назначении явно найден другой тип (не ЮИ)
+            // (в нашем парсере такие записи мы не создаём — мы либо нашли ЮИ, либо сохранили как missing)
+            // Далее сортируем: сначала ЮИ, затем missing
+            parsedPayments.sort((a, b) => {
+                const aIsYI = a.contractType === 'ЮИ';
+                const bIsYI = b.contractType === 'ЮИ';
+                if (aIsYI === bIsYI) {
+                    // сохраняем порядок
+                    return 0;
+                }
+                return aIsYI ? -1 : 1;
+            });
+
+            // перед отображением делаем проверку по уже существующим номерам платежей — чтобы не показывать дубликаты в таблице
+
+            const paymentNumbers = parsedPayments.map(p => p.paymentNumber);
+
+// получаем карту { "номер": true/false }
+            const res = await fetch('/reestr/getNonExistingPaymentNumbers', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', "X-CSRF-TOKEN": csrfTokenFromMeta },
+                body: JSON.stringify(paymentNumbers)
+            });
+            if (!res.ok) throw new Error('Ошибка проверки существующих платежей');
+            const existenceMap = await res.json(); // { "123": true, "124": false, ... }
+
+// делим на новые (false) и загруженные (true)
+            newPayments = [];
+            existingPayments = [];
+            parsedPayments.forEach(p => {
+                const exists = !!existenceMap[p.paymentNumber];
+                if (exists) existingPayments.push(p);
+                else        newPayments.push(p);
+            });
+
+// если обе таблицы пустые — нечего показывать
+            if (!newPayments.length && !existingPayments.length) {
+                alert('Платежи не найдены.');
+                newPaymentsTableWrapper.classList.add('d-none');
+                existingPaymentsTableWrapper.classList.add('d-none');
+                return;
+            }
+
+// рендерим обе таблицы
+            renderNewPayments();
+            renderExistingPayments();
+
+        } catch (err) {
+            console.error('Ошибка при обработке файла:', err);
+            alert('Ошибка при чтении файла или проверке платежей: ' + (err.message || err));
+        }
+    });
+
+    function renderPickedContractDetails(type, number, rowIndex) {
+        const box = document.getElementById('contractDetails');
+        if (!box) return;
+        const label = `${escapeHtml(type)}-${escapeHtml(number)}`;
+        box.innerHTML = `
+    <div class="small text-muted mb-1">Выбран договор:</div>
+    <div class="fs-6 fw-semibold">${label}</div>
+    ${Number.isInteger(rowIndex) && rowIndex >= 0
+            ? `<div class="text-muted small">Подставлено в строку #${rowIndex + 1} (Новые платежи)</div>`
+            : '' }
+  `;
+    }
+
+    function renderNewPayments() {
+        newPaymentsTableWrapper.classList.toggle('d-none', newPayments.length === 0);
+        newPaymentsTableBody.innerHTML = '';
+        if (!newPayments.length) {
+            renderEmptyState(newPaymentsTableWrapper, 'Нет новых платежей.');
+            refreshCounts();
+            return;
+        }
+        newPayments.forEach(p => {
+            const contractLabel = p.contractType ? `${p.contractType}-${p.contractNum}` : '-';
+            const purposeNice   = (p.purposeNormalized || '').trim();
+            const purposeTitle  = (p.purposeOriginal   || '').trim();
+
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+      <td>${contractLabel}</td>
+      <td>${p.amount.toFixed(2)}</td>
+      <td>${p.receivedAt}</td>
+      <td class="text-wrap text-break">${escapeHtml(p.payer || '')}</td>
+      <td class="text-wrap text-break" title="${escapeAttr(purposeTitle)}">${escapeHtml(purposeNice)}</td>
+    `;
+            newPaymentsTableBody.appendChild(tr);
+        });
+
+        // делаем первый столбец редактируемым (только для новых)
+        attachContractEditors(); // привязываем к newPaymentsTableBody
+        document.getElementById('contractSearchInput')?.dispatchEvent(new Event('input'));
+        refreshCounts();
+
+// показать правую колонку только когда есть данные (если нужно)
+        if ((newPayments.length || existingPayments.length) && sideCol) {
+            sideCol.classList.remove('d-none');
+        }
+
+// восстановить последний выбор или выбрать непустую
+        const saved = localStorage.getItem('paymentsView');
+        if (saved === 'new' || saved === 'existing') {
+            setView(saved, { persist: false });
+        } else {
+            setView(newPayments.length ? 'new' : 'existing', { persist: false });
+        }
+
+    }
+
+    function renderExistingPayments() {
+
+        existingPaymentsTableWrapper.classList.toggle('d-none', existingPayments.length === 0);
+        existingPaymentsTableBody.innerHTML = '';
+        if (!existingPayments.length){
+            renderEmptyState(existingPaymentsTableWrapper, 'Нет загруженных платежей.');
+            refreshCounts();
+            return;
+        }
+
+        existingPayments.forEach(p => {
+            const contractLabel = p.contractType ? `${p.contractType}-${p.contractNum}` : '-';
+            const purposeNice   = (p.purposeNormalized || '').trim();
+            const purposeTitle  = (p.purposeOriginal   || '').trim();
+
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+      <td>${contractLabel}</td>
+      <td>${p.amount.toFixed(2)}</td>
+      <td>${p.receivedAt}</td>
+      <td class="text-wrap text-break">${escapeHtml(p.payer || '')}</td>
+      <td class="text-wrap text-break" title="${escapeAttr(purposeTitle)}">${escapeHtml(purposeNice)}</td>
+    `;
+            existingPaymentsTableBody.appendChild(tr);
+        });
+        refreshCounts();
+
+// показать правую колонку только когда есть данные (если нужно)
+        if ((newPayments.length || existingPayments.length) && sideCol) {
+            sideCol.classList.remove('d-none');
+        }
+
+// восстановить последний выбор или выбрать непустую
+        const saved = localStorage.getItem('paymentsView');
+        if (saved === 'new' || saved === 'existing') {
+            setView(saved, { persist: false });
+        } else {
+            setView(newPayments.length ? 'new' : 'existing', { persist: false });
+        }
+    }
+
+
+    function renderEmptyState(wrapperEl, text){
+        if (!wrapperEl) return;
+        wrapperEl.classList.remove('d-none');
+        const tbody = wrapperEl.querySelector('tbody');
+        if (tbody && !tbody.children.length) {
+            tbody.innerHTML = `
+      <tr><td colspan="5">
+        <div class="alert alert-light border text-muted mb-0">${text}</div>
+      </td></tr>`;
+        }
+    }
+
+        // confirmBtn отправляет созданные платежи на сервер
+    confirmBtn.addEventListener('click', async () => {
+        if (!newPayments.length) return;
+
+        const pad = (n, len = 2) => String(n).padStart(len, '0');
+        function toIsoLocal(d){
+            return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+        }
+        function parseToLocalDateTimeStr(s){
+            if (!s && s !== 0) return null;
+            s = String(s).trim();
+            const dm = s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})(?:[ T]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+            if (dm){
+                const d = new Date(+dm[3], +dm[2]-1, +dm[1], +(dm[4]||0), +(dm[5]||0), +(dm[6]||0));
+                if (!isNaN(d)) return toIsoLocal(d);
+            }
+            const parsed = Date.parse(s);
+            if (!isNaN(parsed)){
+                const d = new Date(parsed);
+                if (/^\d{4}-\d{2}-\d{2}$/.test(s)){
+                    const [y,m,dd] = s.split('-').map(Number);
+                    return toIsoLocal(new Date(y, m-1, dd, 0, 0, 0));
+                }
+                return toIsoLocal(d);
+            }
+            return null;
+        }
+
+        // отправляем ТОЛЬКО новые
+        const toSend = newPayments.filter(p => p.contractType === 'ЮИ' && p.contractNum);
+        const clientSideSkipped = [];
+        newPayments.forEach(p => {
+            if (!(p.contractType === 'ЮИ' && p.contractNum)){
+                clientSideSkipped.push({
+                    contract: '-',
+                    amount: p.amount ?? 0,
+                    date: p.receivedAt,
+                    cause: 'Явных совпадений не найдено'
+                });
+            }
+        });
+
+        const payload = toSend.map(p => ({
+            paymentNumber: p.paymentNumber,
+            receivedAt: parseToLocalDateTimeStr(p.receivedAt),
+            amount: p.amount,
+            contract: { type: p.contractType, number: p.contractNum }
+        }));
+
+        try{
+            const rawBlock = document.getElementById('rawServerResponse');
+            if (rawBlock){ rawBlock.textContent = JSON.stringify(payload, null, 2); rawBlock.style.display = 'block'; }
+
+            const res = await fetch('/reestr/createPayments', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfTokenFromMeta },
+                body: JSON.stringify(payload)
+            });
+
+            if (!res.ok){
+                const txt = await res.text().catch(()=> '');
+                console.error('Ошибка от сервера:', txt);
+                showToast('Ошибка при создании платежей: ' + (res.status || ''), 'error');
+                return;
+            }
+
+            const data = await res.json();
+
+            const serverSkipped = Array.isArray(data.skipped) ? data.skipped : (data.skipped || []);
+            const finalResponse = {
+                ...data,
+                skipped: [...clientSideSkipped, ...serverSkipped],
+                skippedCount: (data.skippedCount || 0) + clientSideSkipped.length
+            };
+
+            const createdCount = finalResponse.createdCount ?? 0;
+            const skippedCount = finalResponse.skippedCount ?? finalResponse.skipped.length;
+
+            showToast(`Создано: ${createdCount}. Пропущено: ${skippedCount}`, 'success', () => openResultModal(finalResponse));
+
+            // Очистим только "Новые" и перерендерим. "Загруженные" не трогаем.
+            newPayments = [];
+            renderNewPayments();
+        }catch(err){
+            console.error('Ошибка createPayments:', err);
+            showToast('Ошибка при отправке на сервер', 'error');
+        }
+    });
+
+        // === КОНТРАКТ-ПИКЕР В ПРАВОЙ ПАНЕЛИ =========================================
+
+
+        // Состояние правой панели
+        const contractSearchState = {
+            page: 0, size: 25, requests: '', totalPages: 0, totalElements: 0
+        };
+
+        async function loadContractPage(pageIndex) {
+            const rawReq = contractSearchState.requests;
+            const norm = normalizeContractRequests(rawReq);
+            dbg('loadContractPage()', { pageIndex, rawReq, norm });
+
+
+            const params = new URLSearchParams();
+            params.set('page', String(pageIndex));
+            params.set('size', String(contractSearchState.size));
+            if (norm) params.set('requests', norm);
+
+            const url = `/reestr/contract_getAll?${params.toString()}`;
+            dbg('GET', url);
+
+            try {
+                const t0 = performance.now();
+                const resp = await fetch(url, { method: 'GET', headers: { 'Accept': 'application/json' } });
+                const dt = Math.round(performance.now() - t0);
+                dbg('response hdrs', { ok: resp.ok, status: resp.status, duration_ms: dt, 'content-type': resp.headers.get('content-type') });
+
+                // читаем СЫРОЙ текст, чтобы всегда видеть, что реально пришло
+                const text = await resp.text();
+                dbg('raw text (first 800):', text.slice(0, 800));
+
+                if (!resp.ok) {
+                    renderContractResultsMessage(`Ошибка ${resp.status}: сервер вернул неуспешный ответ.`, 'danger');
+                    return;
+                }
+
+                // пробуем распарсить JSON
+                let raw;
+                try {
+                    raw = text ? JSON.parse(text) : {};
+                } catch (e) {
+                    dbg('JSON parse error:', e);
+                    renderContractResultsMessage('Не удалось распарсить JSON ответа сервера.', 'danger');
+                    return;
+                }
+
+                // показываем структуру
+                try {
+                    dbg('raw keys:', raw && typeof raw === 'object' ? Object.keys(raw) : typeof raw);
+                    dbg('has wrappers:', {
+                        value: !!raw?.value, data: !!raw?.data, result: !!raw?.result, payload: !!raw?.payload
+                    });
+                    dbg('typeof content:', typeof raw?.content, 'isArray?', Array.isArray(raw?.content));
+                    if (Array.isArray(raw?.content)) dbg('content.length:', raw.content.length, 'sample0:', raw.content[0] ?? null);
+                } catch {}
+
+                // распаковка страницы с учётом возможных обёрток
+                const page = unwrapPageAny(raw);
+                dbg('unwrapped page:', {
+                    number: page.number,
+                    totalPages: page.totalPages,
+                    totalElements: page.totalElements,
+                    contentLength: Array.isArray(page.content) ? page.content.length : 0,
+                    sample0: Array.isArray(page.content) && page.content[0] ? page.content[0] : null
+                });
+
+                contractSearchState.page = page.number;
+                contractSearchState.totalPages = page.totalPages;
+                contractSearchState.totalElements = page.totalElements;
+
+                renderContractResults(page.content);
+                renderContractResultsPagination();
+            } catch (e) {
+                dbg('fetch error:', e);
+                renderContractResultsMessage(`Ошибка загрузки: ${escapeHtml(e.message)}`, 'danger');
+            }
+        }
+
+
+
+        function renderContractResults(items) {
+            const list = Array.isArray(items) ? items : [];
+            const box = document.getElementById('contractResults');
+
+            if (!list.length) {
+                box.innerHTML = `<div class="list-group-item text-muted">Ничего не найдено</div>`;
+                return;
+            }
+
+            const fmtMoney = (v) =>
+                v == null || v === '' ? '—' : new Intl.NumberFormat('ru-RU', {
+                    minimumFractionDigits: 0, maximumFractionDigits: 2
+                }).format(Number(v));
+
+            box.innerHTML = list.map(c => {
+                const type       = (c?.type?.displayName ?? c?.type?.name ?? c?.type ?? '').toString();
+                const num        = (c?.number ?? '').toString();
+                const orgName    = (c?.organization?.name ?? c?.student?.fullName ?? '') || '';
+                const inn        = c?.organization?.inn ?? null;
+                const totalPrice = c?.totalPrice;
+                const debt       = c?.debt;
+
+                return `
+<button type="button"
+        class="list-group-item list-group-item-action py-2"
+        data-type="${escapeAttr(type)}"
+        data-number="${escapeAttr(num)}">
+  <!-- 1) Договор -->
+  <div class="fw-semibold fs-6">${escapeHtml(type)}-${escapeHtml(num)}</div>
+
+  <!-- 2) Организация / ФИО (всегда полностью, переносы разрешены) -->
+  ${orgName ? `<div class="text-wrap text-break">${escapeHtml(orgName)}</div>` : ''}
+
+  <!-- 3) ИНН (если есть организация) -->
+  ${inn ? `<div class="text-muted">ИНН: <span class="text-body">${escapeHtml(String(inn))}</span></div>` : ''}
+
+  <!-- 4) Денежные поля (на своих строках, без обрезки) -->
+  <div class="mt-1">
+    <div>Сумма договора: <span class="fw-semibold">${fmtMoney(totalPrice)}</span></div>
+    <div>Долг: <span class="fw-semibold">${fmtMoney(debt)}</span></div>
+  </div>
+</button>`;
+            }).join('');
+
+            box.onclick = (e) => {
+                const btn = e.target.closest('.contract-pick, .list-group-item');
+                if (!btn) return;
+                const type = (btn.dataset.type || '').trim();
+                const number = (btn.dataset.number || '').trim();
+                applyPickedContract(type, number);
+            };
+        }
+
+
+
+        function renderContractResultsPagination() {
+            const pag = document.getElementById('contractResultsPag');
+            const total = contractSearchState.totalPages;
+            const current = contractSearchState.page;
+            if (!total || total <= 1) { pag.innerHTML = ''; return; }
+
+            const btn = (label, page, disabled=false, active=false, aria=null) => {
+                const liClass = `page-item${disabled?' disabled':''}${active?' active':''}`;
+                const ariaCur = active ? ' aria-current="page"' : '';
+                const ariaLbl = aria ? ` aria-label="${aria}"` : '';
+                const body = disabled
+                    ? `<span class="page-link"${ariaCur}${ariaLbl}>${label}</span>`
+                    : `<button type="button" class="page-link" data-page="${page}"${ariaCur}${ariaLbl}>${label}</button>`;
+                return `<li class="${liClass}">${body}</li>`;
+            };
+
+            const items = [];
+            items.push(btn('«', 0, current === 0, false, 'Первая'));
+            items.push(btn('‹', current - 1, current === 0, false, 'Назад'));
+            const windowSize = 5;
+            const half = Math.floor(windowSize/2);
+            let start = Math.max(0, current-half);
+            let end = Math.min(total-1, start+windowSize-1);
+            start = Math.max(0, Math.min(start, end-windowSize+1));
+            for (let p=start; p<=end; p++) items.push(btn(String(p+1), p, false, p===current));
+            items.push(btn('›', current + 1, current >= total-1, false, 'Вперёд'));
+            items.push(btn('»', total - 1, current >= total-1, false, 'Последняя'));
+            pag.innerHTML = items.join('');
+            pag.onclick = (e) => {
+                const b = e.target.closest('[data-page]');
+                if (!b) return;
+                const p = parseInt(b.getAttribute('data-page'), 10);
+                if (!Number.isNaN(p)) loadContractPage(p);
+            };
+        }
+
+        // Утилиты
+        function debounce(fn, ms=200) {
+            let t; return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };
+        }
+        function escapeHtml(s){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));}
+        function escapeAttr(s){return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+
+        // === РЕДАКТИРУЕМЫЕ ЯЧЕЙКИ В СТОЛБЦЕ «Номер договора» =======================
+
+    let editorsBound = false;
+
+    function attachContractEditors() {
+        const tbody = document.getElementById('newPaymentsTableBody');
+
+        // Сформировать редактируемые ячейки
+        [...tbody.rows].forEach((tr, i) => {
+            const td = tr.cells?.[0];
+            if (!td) return;
+            const initialText = (td.textContent || '').trim();
+            const value = initialText === '-' ? '' : initialText;
+            td.classList.add('contract-cell');
+            td.innerHTML = `
+  <input type="text"
+         class="form-control form-control-sm contract-input"
+         placeholder="номер/тип/ФИО/орг — вводи что угодно"
+         value="${escapeAttr(value)}" />
+`;
+            td.dataset.index = String(i);
+        });
+
+        // Навешиваем слушатели только один раз
+        if (!editorsBound) {
+            tbody.addEventListener('focusin', onContractCellFocus, { capture: true });
+            tbody.addEventListener('input',   onContractCellInput);
+            tbody.addEventListener('keydown', onContractCellKeydown);
+            editorsBound = true;
+        }
+    }
+
+    function tryInferContractFromFreeText(text, rowIndex) {
+        const t = String(text || '').toUpperCase();
+        const mYI = t.match(/ЮИ\s*[-–\/]?\s*0*(\d{2,6})\b/); // ЮИ-12345 / ЮИ 12345 / ЮИ/00123
+        if (!mYI) return false;
+
+        const num = mYI[1].padStart(5, '0');
+        const idx = Number.isInteger(rowIndex) ? rowIndex : activeContractRowIndex;
+        if (idx == null || idx < 0) return true; // распознали, но строки нет в фокусе
+
+        const it = newPayments[idx];
+        if (it) {
+            it.contractType = 'ЮИ';
+            it.contractNum  = num;
+            it._missingMatch = false;
+        }
+
+        // не переписываем ввод пользователя — просто подсветим ячейку и покажем превью справа
+        const tr = document.getElementById('newPaymentsTableBody').rows[idx];
+        const td = tr?.cells?.[0];
+        td?.classList.add('table-success');
+        setTimeout(() => td?.classList.remove('table-success'), 300);
+
+        renderPickedContractDetails('ЮИ', num, idx); // уже есть из прошлой правки
+        return true;
+    }
+
+    function onContractCellFocus(e){
+        const input = e.target.closest('.contract-input');
+        if (!input) return;
+
+        // на всякий случай покажем колонку
+        sideCol.classList.remove('d-none');
+
+        ensureContractPickerUI();
+
+        const td = input.closest('.contract-cell');
+        activeContractRowIndex = parseInt(td?.dataset.index || '-1', 10);
+
+        const si = document.getElementById('contractSearchInput');
+        if (si) {
+            si.value = input.value.trim();
+            contractSearchState.requests = si.value.trim();
+            loadContractPage(0);
+        }
+    }
+
+    function onContractCellInput(e) {
+        const input = e.target.closest('.contract-input');
+        if (!input) return;
+
+        ensureContractPickerUI();
+
+        const si = document.getElementById('contractSearchInput');
+        if (si) {
+            si.value = input.value.trim();
+            contractSearchState.requests = si.value.trim();
+            loadContractPage(0);
+        }
+
+        // пробуем распознать ЮИ-номер прямо из свободного текста
+        tryInferContractFromFreeText(input.value);
+    }
+
+    function onContractCellKeydown(e) {
+        const input = e.target.closest('.contract-input');
+        if (!input) return;
+
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            ensureContractPickerUI();
+
+            const si = document.getElementById('contractSearchInput');
+            if (si) {
+                si.value = input.value.trim();
+                contractSearchState.requests = si.value.trim();
+                loadContractPage(0);
+            }
+
+            // на Enter тоже пробуем распознать, но НИЧЕГО не валидируем и не запрещаем
+            tryInferContractFromFreeText(input.value);
+        }
+    }
+
+    // Применяем к МАССИВУ newPayments
+    function applyPickedContract(type, number) {
+        const idx = activeContractRowIndex;
+        if (idx == null || idx < 0) return;
+
+        const tr  = document.getElementById('newPaymentsTableBody').rows[idx];
+        const tdc = tr?.cells?.[0];
+        const input = tdc?.querySelector('.contract-input');
+        const label = `${type}-${number}`;
+        if (input) input.value = label;
+
+        // обновляем данные строки
+        const item = newPayments[idx];
+        if (item) {
+            item.contractType = type.toUpperCase();
+            if (item.contractType === 'ЮИ') {
+                const digits = String(number).replace(/\D/g, '');
+                item.contractNum = digits.padStart(5, '0');
+            } else {
+                item.contractNum = String(number);
+            }
+            item._missingMatch = false;
+        }
+
+        // подставляем в правое поле поиска и показываем превью
+        const si = document.getElementById('contractSearchInput');
+        if (si) si.value = label;
+        renderPickedContractDetails(type, number, idx);
+
+        // визуальный отклик
+        tdc?.classList.add('table-success');
+        setTimeout(() => tdc?.classList.remove('table-success'), 400);
+    }
+
+        // Разбор строки вида "ЮИ-12345", "юи 12345", "ЮИ/00123", "ДОГ № ЮИ-99999"
+        function parseContractLabel(s) {
+            if (!s) return null;
+            const t = String(s).toUpperCase();
+            // ищем сначала явную форму ЮИ
+            const mYI = t.match(/ЮИ\s*[-–\/]?\s*0*(\d{2,6})\b/);
+            if (mYI) return { type: 'ЮИ', number: mYI[1].padStart(5, '0') };
+
+            // общее: PREFIX[-]NUMBER[/SUB] или "дог(ов|.) № ...", берём тип и номер
+            const mGen = t.match(/\b([A-ZА-Я]{1,5})\s*[-–]?\s*([0-9]{1,6}(?:\/[0-9]{1,6})?)\b/);
+            if (mGen) return { type: mGen[1], number: mGen[2] };
+
+            return null;
+        }
+
+
+        function unwrapPageAny(data) {
+            // 1) Частые обёртки Spring: MappingJacksonValue / custom DTO
+            const candidates = [data, data?.value, data?.data, data?.result, data?.payload];
+            for (const d of candidates) {
+                if (d && Array.isArray(d.content)) {
+                    return {
+                        content: d.content,
+                        number: d.number ?? 0,
+                        totalPages: d.totalPages ?? 0,
+                        totalElements: d.totalElements ?? d.content.length
+                    };
+                }
+            }
+            // 2) Иногда приходит «чистый» массив
+            if (Array.isArray(data)) {
+                return { content: data, number: 0, totalPages: 1, totalElements: data.length };
+            }
+            // 3) Ничего не узнали
+            return { content: [], number: 0, totalPages: 0, totalElements: 0 };
+        }
+
+    function normalizeContractRequests(raw) {
+        return (raw || '').trim(); // больше ничего не фильтруем
+    }
+
+        function renderContractResultsMessage(html, variant = 'secondary') {
+            const box = document.getElementById('contractResults');
+            if (!box) return;
+            box.innerHTML = `<div class="list-group-item text-${variant}">${html}</div>`;
+            const pag = document.getElementById('contractResultsPag');
+            if (pag) pag.innerHTML = '';
+        }
+        // ===== DEBUG SWITCH =====
+        const DEBUG_CONTRACT_SEARCH = true;
+        function dbg(...args){ if (DEBUG_CONTRACT_SEARCH) console.log('[contract_getAll]', ...args); }
+
+        const sidePanel = document.getElementById('sidePanel');
+        let contractUIReady = false; // ещё не инициализировали поиск
+
+        // показываем плейсхолдер до выбора строки
+        setSidePanelIdle();
+
+        function setSidePanelIdle() {
+            contractUIReady = false;
+            // панель всегда видима — просто пустая
+            sidePanel.removeAttribute('aria-hidden');
+            sidePanel.innerHTML = '';
+        }
+
+        function ensureContractPickerUI() {
+            if (contractUIReady) return;
+            // панель уже видима — просто рендерим внутрь UI поиска
+            sidePanel.innerHTML = `
+    <div id="contractPicker">
+      <div class="d-flex align-items-center justify-content-between mb-2">
+        <strong class="small">Поиск договоров</strong>
+        <span class="small text-muted">GET /contract_getAll</span>
+      </div>
+      <div class="input-group input-group-sm mb-2">
+        <span class="input-group-text"><i class="bi bi-search"></i></span>
+        <input id="contractSearchInput" type="search" class="form-control" placeholder="Тип/номер/ФИО/орг...">
+      </div>
+      <div id="contractResults" class="list-group" style="max-height: 360px; overflow:auto;"></div>
+      <ul id="contractResultsPag" class="pagination pagination-sm justify-content-center mt-2"></ul>
+      <div class="form-text mt-2">
+        Клик по результату подставит <code>ТИП-НОМЕР</code> в активную строку.
+        <br><em>Примечание:</em> создаются только платежи типа <strong>ЮИ</strong>.
+      </div>
+    </div>
+  `;
+            const si = document.getElementById('contractSearchInput');
+            si?.addEventListener('input', debounce(() => {
+                contractSearchState.requests = (si.value || '').trim();
+                loadContractPage(0);
+            }, 250));
+            contractUIReady = true;
+        }
+
+    function clearRightPanel() {
+        const si  = document.getElementById('contractSearchInput');
+        const res = document.getElementById('contractResults');
+        const pag = document.getElementById('contractResultsPag');
+        const det = document.getElementById('contractDetails');
+        if (si)  si.value = '';
+        if (res) res.innerHTML = '';
+        if (pag) pag.innerHTML = '';
+        if (det) det.innerHTML = '';
+    }
+
+        function fmtMoney(v){
+            const n = Number(v);
+            return Number.isFinite(n)
+                ? new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB',maximumFractionDigits:2}).format(n)
+                : '—';
+        }
+    </script>

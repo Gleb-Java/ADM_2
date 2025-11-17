@@ -1,0 +1,880 @@
+<!-- reestr/reestr_fragments/settings_fragments/couse_settings.html -->
+
+<style>
+    .table-fixed { table-layout: fixed; width: 100%; }
+    .table-fixed th, .table-fixed td { white-space: normal; word-wrap: break-word; }
+</style>
+
+<div class="row g-4 pb-2">
+    <!-- Левая колонка: форма -->
+    <div class="col-md-6 border-end pe-md-4">
+        <form id="add_new_course_form" class="p-2 p-md-3">
+            <h5 class="mb-3">Добавить новый курс</h5>
+
+            <div class="mb-2">
+                <label for="course_name" class="form-label">Название курса</label>
+                <input type="text" class="form-control form-control-sm" id="course_name"
+                       placeholder="Введите название курса">
+            </div>
+
+            <div class="mb-2">
+                <label for="course_hours" class="form-label">Количество часов</label>
+                <input type="number" class="form-control form-control-sm" id="course_hours"
+                       placeholder="Введите количество часов" min="1" step="1">
+            </div>
+
+            <div class="row g-2 mb-2">
+                <div class="col-6">
+                    <label for="course_prise" class="form-label">Цена курса</label>
+                    <input type="text" class="form-control form-control-sm" id="course_prise" placeholder="Введите цену курса">
+                </div>
+                <div class="col-6">
+                    <label for="course_abbreviation" class="form-label">Название группы</label>
+                    <input type="text" class="form-control form-control-sm" id="course_abbreviation" placeholder="Введите сокращённое название курса">
+                </div>
+            </div>
+
+            <div class="mb-2">
+                <label for="course_category" class="form-label">Категория курса</label>
+                <div class="dropdown">
+                    <input type="text"
+                           class="form-control form-control-sm dropdown-toggle"
+                           id="course_category"
+                           data-bs-toggle="dropdown"
+                           placeholder="Введите или выберите категорию"
+                           autocomplete="off">
+                    <ul class="dropdown-menu w-100" id="courseTypeDropdown"></ul>
+                </div>
+            </div>
+
+            <div class="mb-2">
+                <label for="course_document_type" class="form-label">Выдаваемый документ</label>
+                <select class="form-select form-select-sm" id="course_document_type">
+                    <option value="">— выберите —</option>
+                    <option value="WORKER_PROFESSION_CERTIFICATE">Свидетельство о профессии рабочего (должности служащего)</option>
+                    <option value="ADVANCED_TRAINING_CERTIFICATE">Удостоверение о повышении квалификации</option>
+                    <option value="PROFESSIONAL_RETRAINING_DIPLOMA">Диплом о профессиональной переподготовке</option>
+                </select>
+            </div>
+
+            <div class="form-check form-switch mb-2">
+                <input class="form-check-input" type="checkbox" id="min_trud_check">
+                <label class="form-check-label" for="min_trud_check">Курс Минтруда</label>
+            </div>
+
+            <h6 class="mt-3 mb-2">Добавить дисциплины для курса</h6>
+
+            <div class="row g-2 mb-2">
+                <div class="col-6">
+                    <label for="discipline_name" class="form-label">Название дисциплины</label>
+                    <input type="text" class="form-control form-control-sm" id="discipline_name" placeholder="Название дисциплины с количеством часов">
+                </div>
+                <div class="col-6">
+                    <label for="discipline_number_of_hours" class="form-label">Количество часов</label>
+                    <input type="text" class="form-control form-control-sm" id="discipline_number_of_hours" placeholder="Введите количество часов">
+                </div>
+            </div>
+
+            <div class="mb-2">
+                <label for="discipline_grade_type_select" class="form-label">Тип оценки дисциплины</label>
+                <select class="form-select form-select-sm" id="discipline_grade_type_select">
+                    <option value="PASS_FAIL">Зачет/Незачет</option>
+                    <option value="NUMERIC">Оценка</option>
+                </select>
+            </div>
+
+            <div class="text-end mb-3">
+                <button type="button" class="btn btn-sm btn-success" onclick="addDisciplineToCourse()">Добавить дисциплину</button>
+            </div>
+
+            <table id="discipline_table" class="table table-sm table-hover table-striped table-bordered rounded table-fixed">
+                <colgroup>
+                    <col style="width: 40%;">
+                    <col style="width: 20%;">
+                    <col style="width: 20%;">
+                    <col style="width: 20%;">
+                </colgroup>
+                <thead class="table-light">
+                <tr>
+                    <th scope="col" data-sort="string">Дисциплина</th>
+                    <th scope="col" data-sort="number">Количество часов</th>
+                    <th scope="col" data-sort="string">Тип оценки</th>
+                    <th scope="col">Действие</th>
+                </tr>
+                </thead>
+                <tbody id="course_discipline_table_body"></tbody>
+            </table>
+
+            <div class="d-flex justify-content-center">
+                <button type="submit" class="btn btn-sm btn-primary">Добавить курс</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Правая колонка: таблица курсов -->
+    <div class="col-md-6">
+        <div class="row g-2 align-items-end mb-2">
+            <div class="col-6">
+                <h5 class="mb-0">Курсы</h5>
+            </div>
+            <div class="col-6">
+                <label for="course_category_select" class="form-label">Категория курса</label>
+                <select id="course_category_select" class="form-select form-select-sm" aria-label="Выберите категорию"></select>
+            </div>
+        </div>
+
+        <table class="table table-sm table-hover table-striped table-bordered rounded-3 align-middle mb-0">
+            <thead class="table-light">
+            <tr>
+                <th scope="col" data-sort="string">Название курса</th>
+                <th scope="col" data-sort="number">Цена курса</th>
+                <th scope="col" data-sort="number">Количество часов</th>
+                <th scope="col">Удалить</th>
+            </tr>
+            </thead>
+            <tbody id="course_table_body"></tbody>
+        </table>
+    </div>
+
+    <!-- Модалка редактирования -->
+    <div class="modal fade" id="courseModal" tabindex="-1" aria-labelledby="courseModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="courseModalLabel">Редактирование курса</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="courseForm">
+                        <input type="hidden" id="courseId" name="courseId">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label for="courseName" class="form-label">Название курса</label>
+                                <input type="text" class="form-control" id="courseName" name="courseName" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="courseShortName" class="form-label">Сокращённое название</label>
+                                <input type="text" class="form-control" id="courseShortName" name="courseShortName" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="courseHours" class="form-label">Количество часов</label>
+                                <input type="number" class="form-control" id="courseHours" name="courseHours" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="coursePrice" class="form-label">Цена</label>
+                                <input type="number" class="form-control" id="coursePrice" name="coursePrice" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="courseCategoryEdit" class="form-label">Категория</label>
+                                <div class="dropdown w-100">
+                                    <input
+                                            type="text"
+                                            class="form-control form-control-sm dropdown-toggle"
+                                            id="courseCategoryEdit"
+                                            data-bs-toggle="dropdown"
+                                            placeholder="Введите или выберите категорию"
+                                            autocomplete="off"
+                                    >
+                                    <ul class="dropdown-menu w-100" id="courseTypeDropdownEdit"></ul>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="courseDocumentTypeEdit" class="form-label">Выдаваемый документ</label>
+                                <select class="form-select form-select-sm" id="courseDocumentTypeEdit">
+                                    <option value="">— выберите —</option>
+                                    <option value="WORKER_PROFESSION_CERTIFICATE">Свидетельство о профессии рабочего (должности служащего)</option>
+                                    <option value="ADVANCED_TRAINING_CERTIFICATE">Удостоверение о повышении квалификации</option>
+                                    <option value="PROFESSIONAL_RETRAINING_DIPLOMA">Диплом о профессиональной переподготовке</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label d-block">Курс Минтруда</label>
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" id="courseTypeMitTrudEdit">
+                                    <label class="form-check-label" for="courseTypeMitTrudEdit">MIT_TRUD</label>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+
+                    <h6 class="mt-4">Дисциплины</h6>
+                    <table class="table table-bordered align-middle" id="disciplinesTable">
+                        <thead>
+                        <tr>
+                            <th>Название дисциплины</th>
+                            <th>Тип оценки</th>
+                            <th>Количество часов</th>
+                            <th>Действие</th>
+                        </tr>
+                        </thead>
+                        <tbody id="discipline_table_body"></tbody>
+                    </table>
+                    <button type="button" class="btn btn-primary btn-sm" id="addDiscipline">
+                        <i class="bi bi-plus-lg"></i> Добавить дисциплину
+                    </button>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-success" id="saveCourse">Сохранить изменения</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    /* === CSRF токен из meta === */
+
+
+    /* ===================== ГЛОБАЛЬНЫЕ helper-функции модалки курса ===================== */
+
+    function populateCategoryDropdown(listEl, categories, targetInputId) {
+        if (!listEl) return;
+        listEl.innerHTML = '';
+        categories.forEach(cat => {
+            const li = document.createElement('li');
+            li.innerHTML = `<a class="dropdown-item" href="#">${cat}</a>`;
+            li.addEventListener('click', (e) => {
+                e.preventDefault();
+                const input = document.getElementById(targetInputId);
+                if (input) input.value = cat;
+            });
+            listEl.appendChild(li);
+        });
+    }
+
+    function gradeLabelFromCode(code) {
+        if (!code) return "";
+        return code === "PASS_FAIL" ? "Зачет/Незачет"
+            : code === "NUMERIC"   ? "Оценка"
+                : code;
+    }
+
+    function getGradeParts(gradeType) {
+        // Возвращает { code, label }
+        // gradeType может быть строкой ("PASS_FAIL" | "NUMERIC")
+        // или объектом { name: "PASS_FAIL", displayName: "Зачет/Незачет" }
+        if (!gradeType) return { code: "", label: "" };
+        if (typeof gradeType === "string") {
+            return { code: gradeType, label: gradeLabelFromCode(gradeType) };
+        }
+        const code  = gradeType?.name || "";
+        const label = gradeType?.displayName || gradeLabelFromCode(code);
+        return { code, label };
+    }
+
+    function createDisciplineRow(discipline, courseId) {
+        const row = document.createElement("tr");
+        row.dataset.disciplineId = discipline.id;
+
+        const { code: gradeCode, label: gradeLabel } = getGradeParts(discipline.gradeType);
+
+        row.innerHTML = `
+    <td class="cell-name">${discipline.disciplineName ?? ""}</td>
+    <td class="cell-grade" data-grade="${gradeCode || ""}">${gradeLabel || ""}</td>
+    <td class="cell-hours">${discipline.numberOfHours ?? ""}</td>
+    <td>
+      <button type="button" class="btn btn-sm btn-warning me-1 edit-btn"><i class="bi bi-pencil"></i></button>
+      <button type="button" class="btn btn-sm btn-danger delete-btn"><i class="bi bi-trash"></i></button>
+    </td>`;
+
+        row.querySelector(".delete-btn").addEventListener("click", async () => {
+            await fetchDeleteCourseDiscipline(discipline.id);
+            await openCourseModal(courseId); // перерисовать свежими данными
+        });
+
+        row.querySelector(".edit-btn").addEventListener("click", () => {
+            enableEditDisciplineRow(row, courseId);
+        });
+
+        return row;
+    }
+
+    function enableEditDisciplineRow(row, courseId) {
+        const name      = row.querySelector(".cell-name").textContent;
+        const gradeCode = row.querySelector(".cell-grade").dataset.grade || "PASS_FAIL";
+        const hours     = row.querySelector(".cell-hours").textContent;
+
+        row.innerHTML = `
+    <td><input type="text" class="form-control form-control-sm edit-name" value="${name}" required></td>
+    <td>
+      <select class="form-select form-select-sm edit-grade">
+        <option value="PASS_FAIL"${gradeCode === "PASS_FAIL" ? " selected" : ""}>Зачет/Незачет</option>
+        <option value="NUMERIC"${gradeCode === "NUMERIC" ? " selected" : ""}>Оценка</option>
+      </select>
+    </td>
+    <td><input type="number" class="form-control form-control-sm edit-hours" value="${hours}" required></td>
+    <td>
+      <button type="button" class="btn btn-sm btn-success save-edit-btn me-1"><i class="bi bi-check-lg"></i></button>
+      <button type="button" class="btn btn-sm btn-secondary cancel-edit-btn"><i class="bi bi-x-lg"></i></button>
+    </td>`;
+
+        row.querySelector(".save-edit-btn").addEventListener("click", () => {
+            saveEditedDiscipline(row, courseId);
+        });
+
+        row.querySelector(".cancel-edit-btn").addEventListener("click", async () => {
+            await openCourseModal(courseId);
+        });
+    }
+
+    function showNewDisciplineRow(courseId) {
+        const newRow = document.createElement("tr");
+        newRow.className = "new-discipline-row";
+        newRow.innerHTML = `
+    <td><input type="text" class="form-control form-control-sm discipline-name" required></td>
+    <td>
+      <select class="form-select form-select-sm grade-type">
+        <option value="PASS_FAIL">Зачет/Незачет</option>
+        <option value="NUMERIC">Оценка</option>
+      </select>
+    </td>
+    <td><input type="number" class="form-control form-control-sm hours" required></td>
+    <td>
+      <button type="button" class="btn btn-sm btn-success save-btn"><i class="bi bi-check-lg"></i></button>
+      <button type="button" class="btn btn-sm btn-danger cancel-btn"><i class="bi bi-x-lg"></i></button>
+    </td>`;
+
+        newRow.querySelector(".save-btn").addEventListener("click", () => {
+            saveNewDiscipline(courseId, newRow);
+        });
+        newRow.querySelector(".cancel-btn").addEventListener("click", () => {
+            newRow.remove();
+        });
+
+        document.querySelector("#disciplinesTable tbody").appendChild(newRow);
+    }
+
+    function saveNewDiscipline(courseId, rowElement) {
+        const payload = {
+            disciplineName: rowElement.querySelector(".discipline-name").value.trim(),
+            gradeType:      rowElement.querySelector(".grade-type").value,
+            numberOfHours:  rowElement.querySelector(".hours").value
+        };
+        if (!payload.disciplineName || !payload.numberOfHours) {
+            alert("Заполните все обязательные поля");
+            return;
+        }
+
+        fetch(`/reestr/courses/${courseId}/addDiscipline`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": csrfTokenFromMeta },
+            body: JSON.stringify(payload)
+        })
+            .then(async (res) => {
+                if (!res.ok) throw new Error("Ошибка сохранения дисциплины");
+                await openCourseModal(courseId); // перерисовать модалку актуальными данными
+            })
+            .catch(err => {
+                alert(err.message || "Ошибка соединения с сервером");
+                rowElement.remove();
+            });
+    }
+
+    function saveEditedDiscipline(row, courseId) {
+        const id = row.dataset.disciplineId;
+        const updated = {
+            disciplineName: row.querySelector(".edit-name").value.trim(),
+            gradeType:      row.querySelector(".edit-grade").value,
+            numberOfHours:  parseInt(row.querySelector(".edit-hours").value, 10)
+        };
+
+        fetch(`/reestr/courseDiscipline/edit/${id}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": csrfTokenFromMeta },
+            body: JSON.stringify(updated)
+        })
+            .then(res => {
+                if (!res.ok) throw new Error("Ошибка при сохранении изменений дисциплины");
+                openCourseModal(courseId);
+            })
+            .catch(() => {
+                alert("Не удалось сохранить изменения");
+            });
+    }
+
+    /* ===================== Утилиты страницы ===================== */
+
+    function toggleDisciplineTableVisibility() {
+        const table = document.getElementById("discipline_table");
+        const body  = document.getElementById("course_discipline_table_body");
+        if (!table || !body) return;
+        table.style.display = body.getElementsByTagName("tr").length === 0 ? "none" : "";
+    }
+
+    function fetchCourses() {
+        return fetch("/reestr/courses/getAll", {
+            method: "GET",
+            headers: { "Content-Type": "application/json" }
+        })
+            .then(r => { if (!r.ok) throw new Error("Network response was not ok"); return r.json(); })
+            .catch(() => []);
+    }
+
+    async function fetchCourseById(courseId) {
+        // Если есть прямой эндпоинт — используй его:
+        // return fetch(`/reestr/courses/get/${courseId}`).then(r => r.json());
+        const all = await fetchCourses();
+        return all.find(c => String(c.id) === String(courseId)) || null;
+    }
+
+    async function openCourseModal(courseId) {
+        const course = await fetchCourseById(courseId);
+        if (!course) { alert("Курс не найден"); return; }
+        fillCourseModal(course);
+        new bootstrap.Modal(document.getElementById("courseModal")).show();
+    }
+
+    function fillCourseModal(course) {
+        document.getElementById("courseId").value         = course.id;
+        document.getElementById("courseName").value       = course.courseName ?? "";
+        document.getElementById("courseShortName").value  = course.abbreviation ?? "";
+        document.getElementById("courseHours").value      = course.numberOfHours ?? "";
+        document.getElementById("coursePrice").value      = course.price ?? "";
+
+        // Новые поля (если добавлены в разметку модалки)
+        const catEl = document.getElementById("courseCategoryEdit");
+        if (catEl) catEl.value = course.category ?? "";
+
+        const docEl = document.getElementById("courseDocumentTypeEdit");
+        if (docEl) {
+            const dt =
+                course?.finalDocumentType ??
+                course?.professionalDocumentType ??
+                course?.documentType ??
+                course?.issuedDocumentType ?? "";
+            const code = (typeof dt === "object") ? (dt.code || dt.name || "") : (dt || "");
+            docEl.value = code;
+        }
+
+        const ctEl = document.getElementById("courseTypeMitTrudEdit");
+        if (ctEl) ctEl.checked = (course.courseType === "MIT_TRUD");
+
+        const tbody = document.querySelector("#disciplinesTable tbody");
+        tbody.innerHTML = "";
+
+        const addButton = document.getElementById("addDiscipline");
+        addButton.onclick = () => showNewDisciplineRow(course.id);
+
+        if (course.courseDisciplines?.length) {
+            course.courseDisciplines.forEach(d => {
+                tbody.appendChild(createDisciplineRow(d, course.id));
+            });
+        }
+    }
+
+    function renderCourses(courses) {
+        const courseTableBodyElement = document.getElementById("course_table_body");
+        const courseTypeDropdown     = document.getElementById("courseTypeDropdown");
+        const courseCategorySelect   = document.getElementById("course_category_select");
+
+        courseTableBodyElement.innerHTML = "";
+        courseTypeDropdown.innerHTML     = "";
+        courseCategorySelect.innerHTML   = "";
+
+        // уникальные категории
+        const uniqueCategories = new Set();
+        courses.forEach(course => {
+            if (course.category && !uniqueCategories.has(course.category)) {
+                uniqueCategories.add(course.category);
+
+                // dropdown слева
+                const li = document.createElement("li");
+                li.innerHTML = `<a class="dropdown-item" href="#">${course.category}</a>`;
+                li.addEventListener("click", (e) => {
+                    e.preventDefault();
+                    const inp = document.getElementById("course_category");
+                    if (inp) inp.value = course.category;
+                });
+                courseTypeDropdown.appendChild(li);
+
+                // ❌ Раньше здесь добавляли в селект справа — из-за этого были дубли.
+                //    Убрано, чтобы категории в правом селекте заполнялись один раз ниже.
+                // const opt = document.createElement("option");
+                // opt.value = course.category;
+                // opt.textContent = course.category;
+                // courseCategorySelect.appendChild(opt);
+            }
+        });
+
+        const categoriesArr = Array.from(uniqueCategories);
+
+        // заполнение dropdown'ов по списку категорий
+        populateCategoryDropdown(
+            document.getElementById('courseTypeDropdown'),
+            categoriesArr,
+            'course_category'
+        );
+
+        // dropdown в модалке (редактирование)
+        populateCategoryDropdown(
+            document.getElementById('courseTypeDropdownEdit'),
+            categoriesArr,
+            'courseCategoryEdit'
+        );
+
+        // селект справа: сначала "Все", затем один раз список категорий
+        const allOption = document.createElement("option");
+        allOption.value = "";
+        allOption.textContent = "Все";
+        courseCategorySelect.appendChild(allOption);
+
+        categoriesArr.forEach(cat => {
+            const opt = document.createElement("option");
+            opt.value = cat;
+            opt.textContent = cat;
+            courseCategorySelect.appendChild(opt);
+        });
+
+        function createCourseRow(course) {
+            const tr = document.createElement("tr");
+            [course.courseName, course.price, course.numberOfHours].forEach(content => {
+                const td = document.createElement("td");
+                td.textContent = content;
+                tr.appendChild(td);
+            });
+
+            const toggleCell = document.createElement("td");
+            const toggleDiv  = document.createElement("div");
+            toggleDiv.className = "form-check form-switch m-0";
+
+            const input = document.createElement("input");
+            input.type = "checkbox";
+            input.className = "form-check-input";
+            input.id = `switch-course-${course.id}`;
+            input.checked = !!course.deleted;
+
+            attachCourseSwitch(input, course);
+
+            toggleDiv.appendChild(input);
+            toggleCell.appendChild(toggleDiv);
+            tr.appendChild(toggleCell);
+
+            tr.addEventListener("click", (event) => {
+                if (event.target.closest(".form-check")) return;
+                openCourseModal(course.id);
+            });
+
+            return tr;
+        }
+
+        function filterAndRenderCourses(selectedCategory) {
+            const body = document.getElementById("course_table_body");
+            body.innerHTML = "";
+            courses.forEach(course => {
+                if (selectedCategory && course.category !== selectedCategory) return;
+                body.appendChild(createCourseRow(course));
+            });
+        }
+
+        document.getElementById("course_category_select").addEventListener("change", function () {
+            filterAndRenderCourses(this.value);
+        });
+
+        filterAndRenderCourses("");
+    }
+
+
+    function fetchDeleteCourseDiscipline(disciplineId) {
+        if (!confirm("Вы уверены, что хотите удалить дисциплину?")) return Promise.resolve();
+        return fetch(`/reestr/courseDiscipline/delete`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": csrfTokenFromMeta },
+            body: JSON.stringify(disciplineId)
+        })
+            .then(r => {
+                if (!r.ok) throw new Error("Ошибка удаления");
+            })
+            .catch(() => { alert("Не удалось удалить дисциплину"); });
+    }
+
+    async function setCourseDeleted(id, deleted) {
+        const url = deleted
+            ? `/reestr/courses/restore/${encodeURIComponent(id)}`
+            : `/reestr/courses/delete/${encodeURIComponent(id)}`;
+        const resp = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": csrfTokenFromMeta }
+        });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status} on ${url}`);
+    }
+
+    function attachCourseSwitch(input, course) {
+        input.addEventListener("click", async (e) => {
+            const willBeChecked = !input.checked; // состояние после клика
+            const ok = window.confirm(
+                willBeChecked ? "Восстановить курс?" : "Вы точно хотите удалить курс?"
+            );
+            if (!ok) { e.preventDefault(); e.stopPropagation(); return; }
+
+            try {
+                await setCourseDeleted(course.id, willBeChecked);
+                await loadCourses();
+            } catch (err) {
+                e.preventDefault(); e.stopPropagation();
+                console.error(err);
+                alert("Не удалось изменить статус курса.");
+            }
+        }, { capture: true });
+    }
+
+    /* ===================== Форма добавления курса (левая колонка) ===================== */
+
+    function getDisciplinesList() {
+        const out = [];
+        const rows = document.getElementById("course_discipline_table_body").getElementsByTagName("tr");
+        for (let row of rows) {
+            const cells = row.getElementsByTagName("td");
+            out.push({
+                disciplineName: cells[0].textContent.trim(),
+                numberOfHours:  cells[1].textContent.trim(),
+                gradeType:      cells[2].textContent.trim()
+            });
+        }
+        return out;
+    }
+
+    function addDisciplineToCourse() {
+        const tbody      = document.getElementById("course_discipline_table_body");
+        const nameInput  = document.getElementById("discipline_name");
+        const gradeSelect= document.getElementById("discipline_grade_type_select");
+        const hoursInput = document.getElementById("discipline_number_of_hours");
+        if (!nameInput.value.trim() || !gradeSelect.value.trim()) return;
+
+        const tr = document.createElement("tr");
+        [nameInput.value.trim(), hoursInput.value.trim(), gradeSelect.value.trim()].forEach(text => {
+            const td = document.createElement("td");
+            td.textContent = text;
+            tr.appendChild(td);
+        });
+
+        const actionsTd = document.createElement("td");
+        const editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.className = "btn btn-secondary btn-sm me-1";
+        editBtn.innerHTML = '<i class="bi bi-pencil"></i>';
+        editBtn.addEventListener("click", () => enterEditMode(tr));
+        actionsTd.appendChild(editBtn);
+
+        const deleteBtn = document.createElement("button");
+        deleteBtn.type = "button";
+        deleteBtn.className = "btn btn-danger btn-sm me-1";
+        deleteBtn.innerHTML = '<i class="bi bi-trash"></i>';
+        deleteBtn.addEventListener("click", () => {
+            tr.remove();
+            toggleDisciplineTableVisibility();
+        });
+        actionsTd.appendChild(deleteBtn);
+
+        tr.appendChild(actionsTd);
+        tbody.appendChild(tr);
+
+        nameInput.value = "";
+        hoursInput.value = "";
+        gradeSelect.value = "PASS_FAIL";
+        toggleDisciplineTableVisibility();
+    }
+
+    function enterEditMode(row) {
+        const cells = Array.from(row.cells);
+        [0, 1].forEach(i => {
+            const c = cells[i];
+            c.contentEditable = true;
+            c.classList.add("table-editable");
+            c.style.whiteSpace = "pre-wrap";
+            c.style.wordBreak  = "break-word";
+        });
+
+        const gradeCell = cells[2];
+        const current = gradeCell.textContent.trim();
+        gradeCell.textContent = "";
+        const select = document.createElement("select");
+        select.className = "form-select form-select-sm";
+        [{v:"PASS_FAIL", t:"Зачет/Незачет"}, {v:"NUMERIC", t:"Оценка"}].forEach(o => {
+            const opt = document.createElement("option");
+            opt.value = o.v; opt.textContent = o.t;
+            if (o.v === current) opt.selected = true;
+            select.appendChild(opt);
+        });
+        gradeCell.appendChild(select);
+
+        const actions = cells[cells.length - 1];
+        const editBtn = actions.querySelector(".btn-secondary");
+        editBtn.style.display = "none";
+
+        const saveBtn = document.createElement("button");
+        saveBtn.type = "button";
+        saveBtn.className = "btn btn-success btn-sm me-1";
+        saveBtn.innerHTML = '<i class="bi bi-check"></i>';
+        saveBtn.addEventListener("click", () => exitEditMode(row, saveBtn, editBtn));
+        actions.insertBefore(saveBtn, actions.firstChild);
+    }
+
+    function exitEditMode(row, saveBtn, editBtn) {
+        const cells = Array.from(row.cells);
+        [0, 1].forEach(i => {
+            const c = cells[i];
+            c.contentEditable = false;
+            c.classList.remove("table-editable");
+            c.style.whiteSpace = "";
+            c.style.wordBreak  = "";
+        });
+        const gradeCell = cells[2];
+        const select = gradeCell.querySelector("select");
+        if (select) gradeCell.textContent = select.value;
+        saveBtn.remove();
+        editBtn.style.display = "inline-block";
+    }
+
+    /* ===================== Инициализация и обработчики ===================== */
+
+    function loadCourses() {
+        fetchCourses().then(renderCourses);
+    }
+
+    document.addEventListener("DOMContentLoaded", function () {
+        // фильтрация пунктов в выпадающем списке категории слева
+        const courseCategoryInput = document.getElementById("course_category");
+        if (courseCategoryInput) {
+            courseCategoryInput.addEventListener("input", function () {
+                const filterValue = this.value.toLowerCase();
+                const dropdownItems = document.querySelectorAll("#courseTypeDropdown li");
+                dropdownItems.forEach(item => {
+                    const text = item.textContent.toLowerCase();
+                    item.style.display = text.includes(filterValue) ? "" : "none";
+                });
+                const dropdownMenu = document.getElementById("courseTypeDropdown");
+                const anyVisible = [...dropdownItems].some(item => item.style.display === "");
+                dropdownMenu.classList[anyVisible ? "add" : "remove"]("show");
+            });
+        }
+
+        const courseCategoryEditInput = document.getElementById("courseCategoryEdit");
+        if (courseCategoryEditInput) {
+            courseCategoryEditInput.addEventListener("input", function () {
+                const filterValue = this.value.toLowerCase();
+                const dropdownMenu = document.getElementById("courseTypeDropdownEdit");
+                if (!dropdownMenu) return;
+                const items = dropdownMenu.querySelectorAll("li");
+                let anyVisible = false;
+                items.forEach(li => {
+                    const text = li.textContent.toLowerCase();
+                    const show = text.includes(filterValue);
+                    li.style.display = show ? "" : "none";
+                    if (show) anyVisible = true;
+                });
+                dropdownMenu.classList[anyVisible ? "add" : "remove"]("show");
+            });
+        }
+
+        // форма добавления курса
+        const courseFormElement = document.getElementById("add_new_course_form");
+        if (courseFormElement) {
+            courseFormElement.addEventListener("submit", function addCourse(event) {
+                event.preventDefault();
+
+                const courseNameInputElement   = document.getElementById("course_name");
+                const coursePriceInputElement  = document.getElementById("course_prise");
+                const courseHoursInputElement  = document.getElementById("course_hours");
+                const courseType               = document.getElementById("min_trud_check");
+                const courseAbbreviationInput  = document.getElementById("course_abbreviation");
+                const courseCategoryInput      = document.getElementById("course_category");
+
+                const courseDisciplines = getDisciplinesList();
+                const courseTypeValue   = courseType.checked ? "MIT_TRUD" : "NONE";
+
+                const courseDocumentTypeSelect = document.getElementById("course_document_type");
+                const professionalDocumentType = (courseDocumentTypeSelect?.value || "").trim();
+
+                const courseName        = courseNameInputElement.value.trim();
+                const coursePrice       = coursePriceInputElement.value.trim();
+                const courseHours       = courseHoursInputElement.value.trim();
+                const courseAbbreviation= courseAbbreviationInput.value.trim();
+                const courseCategory    = courseCategoryInput.value.trim();
+
+                if (courseName && coursePrice && courseHours) {
+                    const requestBody = JSON.stringify({
+                        courseName:    courseName,
+                        price:         coursePrice,
+                        numberOfHours: parseInt(courseHours, 10),
+                        courseType:    courseTypeValue,
+                        courseDisciplines: courseDisciplines, // может быть пустым
+                        abbreviation:  courseAbbreviation,
+                        category:      courseCategory,
+                        finalDocumentType: finalDocumentType || null
+                    });
+
+                    fetch("/reestr/courses/add", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": csrfTokenFromMeta },
+                        body: requestBody
+                    }).then(response => {
+                        if (response.status === 201) {
+                            courseFormElement.reset();
+                            loadCourses();
+                            document.getElementById("course_discipline_table_body").innerHTML = "";
+                            toggleDisciplineTableVisibility();
+                        }
+                    });
+                }
+            });
+        }
+
+        // кнопка "Сохранить изменения" в модалке курса
+        const saveCourseBtn = document.getElementById("saveCourse");
+        if (saveCourseBtn) {
+            saveCourseBtn.addEventListener("click", async () => {
+                const id    = document.getElementById("courseId").value;
+                const name  = document.getElementById("courseName").value.trim();
+                const abbr  = document.getElementById("courseShortName").value.trim();
+                const hours = parseInt(document.getElementById("courseHours").value, 10);
+                const price = parseFloat(document.getElementById("coursePrice").value);
+
+                if (!name || !hours || !price) {
+                    alert("Заполните «Название», «Количество часов» и «Цена».");
+                    return;
+                }
+
+                const body = {
+                    courseName: name,
+                    abbreviation: abbr,
+                    numberOfHours: hours,
+                    price: price
+                };
+
+                // Новые поля модалки — добавляем в body только если есть в DOM
+                const catEl = document.getElementById("courseCategoryEdit");
+                if (catEl) body.category = catEl.value.trim();
+
+                const ctEl = document.getElementById("courseTypeMitTrudEdit");
+                if (ctEl) body.courseType = ctEl.checked ? "MIT_TRUD" : "NONE";
+
+                const docEditEl = document.getElementById("courseDocumentTypeEdit");
+                if (docEditEl) body.finalDocumentType = (docEditEl.value || "").trim() || null;
+
+                console.log(body)
+
+                try {
+                    const res = await fetch(`/reestr/courses/edit/${encodeURIComponent(id)}`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": csrfTokenFromMeta },
+                        body: JSON.stringify(body)
+                    });
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+                    await loadCourses();
+                    const modalEl = document.getElementById("courseModal");
+                    const modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+                    modal.hide();
+                } catch (e) {
+                    console.error(e);
+                    alert("Не удалось сохранить изменения курса");
+                }
+            });
+        }
+
+        loadCourses();
+        toggleDisciplineTableVisibility();
+    });
+</script>
+
+

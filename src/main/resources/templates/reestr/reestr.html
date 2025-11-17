@@ -1,0 +1,223 @@
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta th:name="csrf-token" th:content="${_csrf.token}"/>
+    <title>Реестр</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        :root { --radius: 14px; --page-bg: #f6f8fb; }
+        body { background: var(--page-bg); }
+
+        /* Левая колонка */
+        .sidebar-card {
+            background: #fff;
+            border: 1px solid var(--bs-border-color);
+            border-radius: var(--radius);
+            padding: .75rem;
+            position: sticky; top: 1rem;
+        }
+        .sidebar-card .nav-link { border-radius: .625rem; font-weight: 500; }
+        .sidebar-card .nav-link.active { background: rgba(var(--bs-primary-rgb), .12); color: var(--bs-primary); }
+
+        /* Заголовок */
+        .page-title { margin-bottom: .25rem; font-weight: 600; }
+        .page-sub { color: var(--bs-secondary-color); }
+
+        /* Вкладки */
+        .nav-tabs { border: 0; gap: .25rem; }
+        .nav-tabs .nav-link{
+            border: 1px solid transparent; border-bottom: 0; color: var(--bs-body-color);
+            border-top-left-radius: var(--radius); border-top-right-radius: var(--radius);
+            padding: .6rem 1rem;
+        }
+        .nav-tabs .nav-link:hover { color: var(--bs-primary); }
+        .nav-tabs .nav-link.active{
+            background:#fff; border-color:var(--bs-border-color); border-bottom-color:#fff!important;
+            color:var(--bs-primary); box-shadow:0 -1px 0 #fff;
+        }
+
+        /* Панель содержимого под вкладками */
+        .tab-surface{
+            background:#fff; border:1px solid var(--bs-border-color);
+            border-radius:var(--radius); padding:1rem;
+        }
+        @media (min-width: 992px){ .tab-surface{ padding:1.25rem; } }
+
+    </style>
+</head>
+<body>
+<div class="container-fluid py-3">
+
+    <div class="row g-3">
+        <!-- Боковая навигация -->
+        <div class="col-12 col-lg-2">
+            <div class="sidebar-card">
+                <nav class="nav flex-column nav-pills gap-2" role="tablist" aria-orientation="vertical">
+                    <a class="nav-link active" href="/reestr">Реестр</a>
+                    <a class="nav-link" href="/amocrm">amoCRM</a>
+                </nav>
+            </div>
+        </div>
+
+        <!-- Контент -->
+        <div class="col-12 col-lg-10">
+            <div class="d-flex align-items-center justify-content-between">
+                <div>
+                    <h1 class="h4 page-title mb-0">Реестр</h1>
+                    <div class="page-sub mb-3">управление договорами</div>
+                </div>
+
+                <!-- Группа кнопок: Добавить договор + Настройки -->
+                <div class="btn-group">
+                    <a class="btn btn-primary" href="/add_new_contract">
+                        <i class="bi bi-plus-lg me-1"></i> Добавить договор
+                    </a>
+                    <a class="btn btn-primary" href="/settings">
+                        <i class="bi bi-gear me-1"></i>
+                    </a>
+                    <button type="button" class="btn btn-success" onclick="sendTestEmail()">
+                        <i class="bi bi-envelope me-1"></i> Тестовое письмо
+                    </button>
+                </div>
+            </div>
+
+
+
+            <!-- Вкладки -->
+            <div class="d-flex align-items-center justify-content-between">
+                <ul class="nav nav-tabs" id="myTab" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="user_table_tab" data-bs-toggle="tab" data-bs-target="#user_table" type="button" role="tab" aria-controls="user_table" aria-selected="true">Таблица</button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="filters_tab" data-bs-toggle="tab" data-bs-target="#filters" type="button" role="tab" aria-controls="filters" aria-selected="false">Фильтры</button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="payments_tab" data-bs-toggle="tab" data-bs-target="#payments" type="button" role="tab" aria-controls="payments" aria-selected="false">Платежи</button>
+                    </li>
+                </ul>
+            </div>
+
+            <!-- Контент вкладок -->
+            <div class="tab-content" id="myTabContent">
+                <div class="tab-pane fade show active tab-surface" id="user_table" role="tabpanel" aria-labelledby="user_table_tab">
+                    <div th:insert="~{reestr/reestr_fragments/students_search}"></div>
+                </div>
+                <div class="tab-pane fade tab-surface" id="filters" role="tabpanel" aria-labelledby="filters_tab">
+                    <div th:replace="~{reestr/reestr_fragments/filters :: filters}"></div>
+                </div>
+                <div class="tab-pane fade tab-surface" id="payments" role="tabpanel" aria-labelledby="payments_tab">
+                    <div th:replace="~{reestr/reestr_fragments/payments}"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Bootstrap / Flatpickr -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/ru.js"></script>
+
+<script>
+    function sendTestEmail() {
+        const url = "/Email/send?entityId=23&emailTemplateName=Test2";
+        fetch(url, {
+            method: "POST",
+            headers: {
+                "X-CSRF-TOKEN": csrfTokenFromMeta  // если у тебя включён CSRF
+            }
+        })
+            .then(response => {
+                if (response.ok) {
+                    alert("Письмо отправлено успешно (204 No Content)");
+                } else {
+                    return response.text().then(msg => {
+                        throw new Error("Ошибка " + response.status + ": " + msg);
+                    });
+                }
+            })
+            .catch(err => {
+                alert("Не удалось отправить письмо: " + err.message);
+            });
+    }
+    const csrfTokenFromMeta = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+
+    document.addEventListener('DOMContentLoaded', initializeTableSort);
+
+    function initializeTableSort() {
+        document.querySelectorAll('th').forEach(header => {
+            if (!header.dataset.sort) return;
+            header.addEventListener('click', () => {
+                const table = header.closest('table');
+                const headerIndex = Array.from(header.parentElement.children).indexOf(header);
+                const currentIsAsc = header.classList.contains('asc');
+                table.querySelectorAll('th').forEach(th => th.classList.remove('asc', 'desc'));
+                const newIsAsc = !currentIsAsc;
+                header.classList.add(newIsAsc ? 'asc' : 'desc');
+                const dataType = header.dataset.sort;
+                sortTable(table, headerIndex, newIsAsc, dataType);
+            });
+        });
+    }
+
+    function sortTable(table, columnIndex, isAsc, dataType) {
+        const tbody = table.tBodies[0];
+        const rows = Array.from(tbody.querySelectorAll('tr'));
+        rows.sort((a, b) => {
+            const aValue = getCellValue(a, columnIndex);
+            const bValue = getCellValue(b, columnIndex);
+            const aParsed = parseCellValue(aValue, dataType);
+            const bParsed = parseCellValue(bValue, dataType);
+            return compareValues(aParsed, bParsed, dataType, isAsc);
+        });
+        tbody.innerHTML = '';
+        rows.forEach(row => tbody.appendChild(row));
+    }
+
+    function getCellValue(row, index){ return row.children[index] ? row.children[index].textContent.trim() : ''; }
+
+    function parseCellValue(value, type) {
+        if (value === '') {
+            if (type === 'number' || type === 'date') return -Infinity;
+            if (type === 'string' || type === 'string+number') return '';
+        }
+        switch (type) {
+            case 'number':
+                return parseFloat(value.replace(/[^\d\.\-]/g, ''));
+            case 'date':
+                return new Date(value);
+            case 'string+number':
+                return parseMixedValue(value);
+            case 'string':
+            default:
+                return value;
+        }
+    }
+
+    function parseMixedValue(value) {
+        const match = value.match(/^([^0-9]*)(-?\d+(?:\.\d+)?)/);
+        if (match) {
+            return {text: match[1].trim(), number: parseFloat(match[2])};
+        } else {
+            return {text: value, number: 0};
+        }
+    }
+
+    function compareValues(a, b, type, isAsc) {
+        const modifier = isAsc ? 1 : -1;
+        if (type === 'number' || type === 'date') return (a - b) * modifier;
+        if (type === 'string+number') {
+            const textComp = a.text.localeCompare(b.text, undefined, {sensitivity: 'base'});
+            if (textComp !== 0) return textComp * modifier;
+            return (a.number - b.number) * modifier;
+        }
+        if (type === 'string') return a.localeCompare(b, undefined, {sensitivity: 'base'}) * modifier;
+        return 0;
+    }
+</script>
+</body>
+</html>

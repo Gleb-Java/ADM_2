@@ -1,0 +1,67 @@
+spring:
+  profiles:
+    active: dev
+
+
+  application:
+    name: amocrm-integrationx
+
+  jackson:
+    visibility:
+      getter: any
+      is-getter: any
+      field: any
+
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+    username: ${MAIL_USERNAME:username@example.com}
+    password: ${MAIL_PASSWORD:change-me}
+    protocol: ${MAIL_PROTOCOL:smtp}
+    default-encoding: UTF-8
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.ssl.enable: true
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
+
+  servlet:
+    multipart:
+      max-file-size: 128MB
+      max-request-size: 128MB
+
+
+server:
+  port: 8080
+
+app:
+  public-url: http://localhost:8080  # адрес, куда ведёт ссылка в письме
+  password-setup:
+    ttl-hours: 24
+
+amocrm:
+  client-id: ${AMOCRM_CLIENT_ID:change-me}
+  client-secret: ${AMOCRM_CLIENT_SECRET:change-me}
+  redirect-uri: ${AMOCRM_REDIRECT_URI:https://example.com/oauth/callback}
+  base-url: ${AMOCRM_BASE_URL:https://example.amocrm.ru/}
+---
+spring:
+  mail:
+    properties:
+      mail.debug: true
+      mail.smtp.debug: true
+
+---
+spring:
+  jpa:
+    properties:
+      hibernate:
+        format_sql: true
+        generate_statistics: true   # включаем Hibernate Statistics
+
+logging:
+  level:
+    org.hibernate.SQL: DEBUG                 # сами SQL-запросы
+    org.hibernate.orm.jdbc.bind: TRACE       # привязка параметров (значения ?)
+    # для старого Hibernate 5 был org.hibernate.type.descriptor.sql.BasicBinder

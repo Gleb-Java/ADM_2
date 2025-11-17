@@ -1,0 +1,65 @@
+<?xml version="1.0"?>
+<!DOCTYPE module PUBLIC
+        "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN"
+        "https://checkstyle.org/dtds/configuration_1_3.dtd">
+
+<module name="Checker">
+    <!-- Ограничение длины строки -->
+    <module name="LineLength">
+        <property name="max" value="120"/>
+        <property name="ignorePattern" value="^package.*|^import.*"/>
+    </module>
+
+    <!-- Проверка на пробелы вместо табуляции -->
+    <module name="FileTabCharacter">
+        <property name="eachLine" value="true"/>
+    </module>
+
+    <!-- Проверка на наличие пустых строк в конце файла -->
+    <module name="NewlineAtEndOfFile"/>
+
+    <module name="TreeWalker">
+        <!-- Проверка длины методов -->
+        <module name="MethodLength">
+            <property name="max" value="50"/>
+        </module>
+
+        <!-- Проверка соблюдения соглашений об именах переменных -->
+        <module name="LocalVariableName"/>
+
+        <!-- Проверка соблюдения соглашений об именах полей -->
+        <module name="MemberName"/>
+
+        <!-- Проверка соблюдения соглашений об именах методов -->
+        <module name="MethodName"/>
+
+        <!-- Проверка соблюдения соглашений об именах классов -->
+        <module name="TypeName"/>
+
+        <!-- Проверка вложенности блоков -->
+        <module name="NestedForDepth">
+            <property name="max" value="3"/>
+        </module>
+
+        <!-- Проверка использования фигурных скобок -->
+        <module name="NeedBraces"/>
+
+
+
+        <!-- Проверка пробелов вокруг операторов -->
+        <module name="WhitespaceAround"/>
+
+        <!-- Проверка отступов -->
+        <module name="Indentation">
+            <property name="basicOffset" value="4"/>
+            <property name="tabWidth" value="4"/>
+            <property name="lineWrappingIndentation" value="8"/>
+        </module>
+
+        <!-- Проверка пустых блоков кода -->
+        <module name="EmptyBlock"/>
+
+        <!-- Проверка на избыточный код в catch-блоках -->
+        <module name="AvoidNestedBlocks"/>
+    </module>
+</module>

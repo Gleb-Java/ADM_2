@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Импорт из Excel в amoCRM</title>
+
+    <!-- Bootstrap CSS + Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+
+    <style>
+        :root { --radius: 14px; --page-bg: #f6f8fb; }
+        body { min-height: 100vh; display: flex; flex-direction: column; background: var(--page-bg); }
+        main { flex: 1; }
+
+        /* Левое меню — в стиле предыдущей страницы */
+        .sidebar-card {
+            background: #fff;
+            border: 1px solid var(--bs-border-color);
+            border-radius: var(--radius);
+            padding: .75rem;
+            position: sticky;
+            top: 1rem;
+        }
+        .sidebar-card .nav-link { border-radius: .625rem; font-weight: 500; }
+        .sidebar-card .nav-link.active { background: rgba(var(--bs-primary-rgb), .12); color: var(--bs-primary); }
+
+        /* Заголовок страницы */
+        .page-title { margin-bottom: .25rem; font-weight: 600; }
+        .page-sub { color: var(--bs-secondary-color); }
+
+        /* Унифицированный вид карточек */
+        .card { border: 1px solid var(--bs-border-color); border-radius: var(--radius); box-shadow: none !important; }
+        .card > .card-body { padding: 1rem; }
+        @media (min-width: 992px) { .card > .card-body { padding: 1.25rem; } }
+
+        /* Скелетон и шаги — без изменений по логике */
+        .spinner-border-sm { width: 1rem; height: 1rem; }
+        .skeleton { border-radius: .375rem; background: linear-gradient(90deg, #eee 25%, #f5f5f5 37%, #eee 63%); background-size: 400% 100%; animation: shimmer 1.4s ease infinite; min-height: 2.25rem; }
+        @keyframes shimmer { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
+        .step { display:flex; align-items:center; gap:.5rem; margin-bottom: .75rem; }
+        .step .badge { width: 2rem; height: 2rem; display:flex; align-items:center; justify-content:center; }
+
+        /* Тихий футер */
+        footer { background: #fff; border-top: 1px solid var(--bs-border-color); }
+    </style>
+</head>
+<body class="d-flex flex-column">
+<div class="container-fluid py-3">
+    <div class="row g-3">
+        <!-- Сайдбар -->
+        <div class="col-12 col-lg-2">
+            <div class="sidebar-card">
+                <nav class="nav flex-column nav-pills gap-2" role="tablist" aria-orientation="vertical">
+                    <a class="nav-link" href="/reestr">Реестр</a>
+                    <a class="nav-link active" href="/amocrm">amoCRM</a>
+                </nav>
+            </div>
+        </div>
+
+        <!-- Контент -->
+        <div class="col-12 col-lg-10">
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                <div>
+                    <h1 class="h4 page-title mb-0"><i class="bi bi-box-arrow-in-right me-2"></i>Импорт в amoCRM</h1>
+                    <div class="page-sub">импорт из Excel (.xlsx)</div>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <span id="auth-state" class="badge bg-light text-primary border d-none"><i class="bi bi-check2-circle me-1"></i>Авторизовано</span>
+                    <button class="btn btn-outline-primary" id="btn-oauth">
+                        <i class="bi bi-person-circle me-1"></i> Войти через OAuth
+                    </button>
+                </div>
+            </div>
+
+            <main class="my-3">
+                <!-- Toasts (как было) -->
+                <div class="position-fixed top-0 end-0 p-3" style="z-index: 1050;">
+                    <div id="toast-container"></div>
+                </div>
+
+                <!-- Шаги -->
+                <div class="card mb-3">
+                    <div class="card-body">
+                        <div class="row row-cols-1 row-cols-md-3 g-3">
+                            <div class="col">
+                                <div class="step">
+                                    <span class="badge bg-primary">1</span>
+                                    <div>
+                                        <div class="fw-semibold">Выбор воронки</div>
+                                        <small class="text-muted">После входа через OAuth</small>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col">
+                                <div class="step">
+                                    <span class="badge bg-primary">2</span>
+                                    <div>
+                                        <div class="fw-semibold">Загрузка файла</div>
+                                        <small class="text-muted">.xlsx, первая строка — заголовки</small>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col">
+                                <div class="step">
+                                    <span class="badge bg-primary">3</span>
+                                    <div>
+                                        <div class="fw-semibold">Выбор полей и импорт</div>
+                                        <small class="text-muted">Сделки и Контакты отдельно</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Шаг 1: выбор воронки и ответственного -->
+                <div class="card mb-3" id="pipeline-card" style="display:none;">
+                    <div class="card-body" id="pipeline-content">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h5 class="card-title mb-0">Шаг 1: Выбор воронки и ответственного</h5>
+                        </div>
+
+                        <div id="pipeline-skeleton" class="d-none">
+                            <div class="placeholder-glow">
+                                <span class="placeholder col-12 mb-2"></span>
+                                <span class="placeholder col-8"></span>
+                            </div>
+                        </div>
+
+                        <div class="row g-4">
+                            <!-- Левая колонка: воронки -->
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="pipeline-primary" class="form-label">Основная воронка</label>
+                                    <select id="pipeline-primary" class="form-select"></select>
+                                    <div class="form-text">Все остальные воронки будут переданы как дополнительные автоматически.</div>
+                                </div>
+                            </div>
+
+                            <!-- Правая колонка: ответственный и превью -->
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="responsible-user" class="form-label">Ответственный</label>
+                                    <select id="responsible-user" class="form-select">
+                                        <option value="">— выберите ответственного —</option>
+                                    </select>
+                                    <div class="form-text">Пользователь, на которого будут назначаться создаваемые сделки.</div>
+                                </div>
+
+                                <div class="alert alert-secondary" id="pipelines-picked" role="alert" style="display:none;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Шаг 2: Загрузка файла -->
+                <div class="card mb-3">
+                    <div class="card-body">
+                        <h5 class="card-title text-center mb-3">Шаг 2: Загрузите файл</h5>
+                        <form id="upload-form" class="row g-2 align-items-center" novalidate>
+                            <div class="col-sm-9">
+                                <div class="input-group">
+                                    <input id="file" type="file" name="file" accept=".xlsx" class="form-control" required aria-label="Выберите Excel файл для загрузки">
+                                    <button class="btn btn-outline-secondary" type="button" id="clear-file" title="Очистить"><i class="bi bi-x-circle"></i></button>
+                                </div>
+                            </div>
+                            <div class="col-sm-3 d-grid">
+                                <button id="upload-btn" type="submit" class="btn btn-primary" disabled>
+                                    <span id="upload-spinner" class="spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
+                                    Загрузить
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Шаг 3: Выбор полей -->
+                <div id="col-selection" class="card mb-3" style="display:none;">
+                    <div class="card-body">
+                        <h5 class="card-title text-center mb-3">Шаг 3: Выберите поля для импорта</h5>
+
+                        <div class="btn-group d-flex mb-3" role="group" aria-label="Выбор типа полей">
+                            <button type="button" data-target="deal" class="btn btn-outline-secondary active w-50 toggle-type">
+                                Сделки <span class="badge bg-secondary ms-1" id="count-deal">0</span>
+                            </button>
+                            <button type="button" data-target="contact" class="btn btn-outline-secondary w-50 toggle-type">
+                                Контакты <span class="badge bg-secondary ms-1" id="count-contact">0</span>
+                            </button>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-sm-8 col-md-6 mx-auto">
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-search"></i></span>
+                                    <input type="search" id="field-search" class="form-control" placeholder="Фильтр по названию поля...">
+                                </div>
+                            </div>
+                        </div>
+
+                        <form id="import-form">
+                            <div id="checkboxes-deal" class="row row-cols-1 row-cols-sm-2 row-cols-md-3 g-2 mb-3"></div>
+                            <div id="checkboxes-contact" class="row row-cols-1 row-cols-sm-2 row-cols-md-3 g-2 mb-3 d-none"></div>
+
+                            <div class="d-flex justify-content-center gap-2">
+                                <button type="button" class="btn btn-outline-secondary" id="select-all"><i class="bi bi-check2-square"></i> Выбрать все</button>
+                                <button type="button" class="btn btn-outline-secondary" id="select-none"><i class="bi bi-square"></i> Снять все</button>
+                                <button type="submit" class="btn btn-success">
+                                    <span id="import-spinner" class="spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
+                                    <i class="bi bi-download"></i> Импортировать
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Тест API -->
+                <div class="card mb-3">
+                    <div class="card-body">
+                        <h5 class="card-title text-center mb-3">Тест API amoCRM</h5>
+                        <pre id="api-output" class="bg-dark text-white p-3 rounded overflow-auto" style="min-height:12rem;"></pre>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+</div>
+
+<footer class="text-center py-3 mt-auto">
+    <small class="text-muted">© 2025</small>
+</footer>
+
+<!-- Только Bootstrap JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

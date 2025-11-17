@@ -1,0 +1,226 @@
+<div class="row">
+    <!-- Левая колонка для формы -->
+    <div class="col-md-6 border-end pe-4">
+        <form id="add_new_manager_form" class="p-3">
+            <h3 class="mb-3">Добавить нового менеджера</h3>
+
+            <div class="mb-2">
+                <label for="manager_name" class="form-label">Имя менеджера</label>
+                <input type="text" class="form-control form-control-sm" id="manager_name" placeholder="Введите имя менеджера">
+            </div>
+
+            <div class="text-end mb-3">
+                <button type="submit" class="btn btn-sm btn-primary">Добавить</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Правая колонка для таблицы менеджеров -->
+    <div class="col-md-6">
+        <h3 class="mb-3">Менеджеры</h3>
+        <table class="table table-sm table-striped table-bordered rounded-3" id="manager_table">
+            <thead class="table-light">
+            <tr>
+                <!-- ID скрыт по задаче -->
+                <th scope="col" data-sort="string">Имя менеджера</th>
+                <th scope="col">Удалить</th>
+            </tr>
+            </thead>
+            <tbody id="manager_table_body"></tbody>
+        </table>
+    </div>
+</div>
+
+<!-- МОДАЛЬНОЕ ОКНО РЕДАКТИРОВАНИЯ МЕНЕДЖЕРА -->
+<div class="modal fade" id="editManagerModal" tabindex="-1" aria-labelledby="editManagerModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="editManagerModalLabel">Редактировать менеджера</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="edit_manager_id">
+                <div class="mb-2">
+                    <label for="edit_manager_name" class="form-label">Имя менеджера</label>
+                    <input type="text" class="form-control" id="edit_manager_name" placeholder="Введите имя">
+                </div>
+                <div class="form-text">Нажмите «Сохранить», чтобы обновить имя.</div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                <button type="button" class="btn btn-primary" id="edit_manager_save_btn">Сохранить</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    async function setManagerDeleted(id, deleted) {
+        const url = deleted
+            ? `/reestr/managers/delete/${id}`
+            : `/reestr/managers/restore/${id}`;
+        const resp = await fetch(url, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': csrfTokenFromMeta
+            }
+        });
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        await loadManagers();
+    }
+
+    async function updateManagerName(id, newName) {
+        const resp = await fetch(`/reestr/managers/update/${encodeURIComponent(id)}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': csrfTokenFromMeta
+            },
+            body: JSON.stringify({ managerName: newName })
+        });
+        // контроллер возвращает 204 No Content
+        if (!resp.ok && resp.status !== 204) throw new Error('HTTP ' + resp.status);
+        await loadManagers();
+    }
+
+    function fetchManagers() {
+        return fetch("/reestr/managers/getAll", {
+            method: 'GET',
+            headers: { 'Content-Type': 'application/json' }
+        }).then(response => {
+            if (!response.ok) throw new Error('Network response was not ok');
+            return response.json();
+        });
+    }
+
+    // Открыть модалку редактирования
+    function showEditManagerModal(id, currentName) {
+        const idInput   = document.getElementById('edit_manager_id');
+        const nameInput = document.getElementById('edit_manager_name');
+        idInput.value = id;
+        nameInput.value = currentName || '';
+        const modal = new bootstrap.Modal(document.getElementById('editManagerModal'));
+        modal.show();
+        // автофокус на поле
+        setTimeout(() => nameInput.focus(), 150);
+    }
+
+    function renderManagers(managers) {
+        const managerTableBody = document.getElementById('manager_table_body');
+        managerTableBody.innerHTML = '';
+
+        managers.forEach(item => {
+            const tr = document.createElement('tr');
+            tr.dataset.managerId = item.id;
+            tr.style.cursor = 'pointer';
+
+            // Имя менеджера
+            const tdName = document.createElement('td');
+            tdName.textContent = item.managerName;
+            tr.appendChild(tdName);
+
+            // Колонка со свитчем удаления/восстановления
+            const tdSwitch = document.createElement('td');
+            const divSwitch = document.createElement('div');
+            divSwitch.classList.add('form-check', 'form-switch', 'm-0');
+
+            const inputSwitch = document.createElement('input');
+            inputSwitch.classList.add('form-check-input');
+            inputSwitch.type = 'checkbox';
+            inputSwitch.id = `switch-manager-${item.id}`;
+            inputSwitch.checked = !!item.deleted;
+
+            inputSwitch.addEventListener('change', async (e) => {
+                const el = e.currentTarget;
+                const wantDeleted = el.checked;
+                const prev = !wantDeleted;
+
+                const ok = window.confirm(
+                    wantDeleted
+                        ? 'Вы точно хотите удалить менеджера?'
+                        : 'Отменить удаление менеджера (восстановить)?'
+                );
+                if (!ok) {
+                    el.checked = prev;
+                    return;
+                }
+
+                try {
+                    await setManagerDeleted(item.id, wantDeleted);
+                } catch (err) {
+                    el.checked = prev;
+                    console.error(err);
+                    alert('Не удалось изменить статус менеджера. Попробуйте позже.');
+                }
+            });
+
+            divSwitch.appendChild(inputSwitch);
+            tdSwitch.appendChild(divSwitch);
+            tr.appendChild(tdSwitch);
+
+            // Клик по строке — открыть модалку (кроме клика по тумблеру)
+            tr.addEventListener('click', (e) => {
+                if (e.target.closest('.form-check')) return;
+                showEditManagerModal(item.id, item.managerName);
+            });
+
+            managerTableBody.appendChild(tr);
+        });
+    }
+
+    function loadManagers() {
+        fetchManagers()
+            .then(managers => renderManagers(managers))
+            .catch(error => console.error('Error fetching managers:', error));
+    }
+
+    document.addEventListener("DOMContentLoaded", function () {
+        const form = document.getElementById("add_new_manager_form");
+        const managerNameInput = document.getElementById("manager_name");
+
+        loadManagers();
+
+        // сохранение из модалки
+        document.getElementById('edit_manager_save_btn').addEventListener('click', async () => {
+            const id = document.getElementById('edit_manager_id').value;
+            const newName = document.getElementById('edit_manager_name').value.trim();
+            if (!newName) {
+                alert('Имя не может быть пустым');
+                return;
+            }
+            try {
+                await updateManagerName(id, newName);
+                const modalEl = document.getElementById('editManagerModal');
+                bootstrap.Modal.getInstance(modalEl).hide();
+            } catch (e) {
+                console.error(e);
+                alert('Не удалось сохранить имя менеджера.');
+            }
+        });
+
+        // добавление нового менеджера
+        form.addEventListener("submit", function (event) {
+            event.preventDefault();
+            const managerName = managerNameInput.value.trim();
+            if (managerName) {
+                fetch("/reestr/managers/add", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        'X-CSRF-TOKEN': csrfTokenFromMeta
+                    },
+                    body: JSON.stringify({managerName})
+                }).then(response => {
+                    if (response.status === 201) {
+                        loadManagers();
+                        form.reset();
+                    } else {
+                        console.error("Ошибка при добавлении менеджера, статус:", response.status);
+                    }
+                })
+            }
+        })
+    })
+</script>

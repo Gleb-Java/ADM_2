@@ -1,0 +1,462 @@
+<style>
+    /* Мягкая подсветка строк по долгу — красим ячейки, чтобы перекрыть .table-striped */
+    #students_table tbody tr.debt-full    > * { background-color: rgba(220, 53, 69, 0.10) !important; }   /* красный */
+    #students_table tbody tr.debt-partial > * { background-color: rgba(255, 193, 7,  0.12) !important; }   /* жёлтый */
+    #students_table tbody tr.debt-zero    > * { background-color: rgba(25,  135, 84, 0.10) !important; }   /* зелёный */
+</style>
+
+
+<form class="row g-2 align-items-center mb-3" id="student_search_form">
+    <div class="col-12 px-2 px-sm-3 px-md-4">
+        <div class="input-group">
+            <span class="input-group-text"><i class="bi bi-search"></i></span>
+
+            <input
+                    type="search"
+                    class="form-control"
+                    id="students_search_request"
+                    placeholder="Поиск"
+                    aria-label="Поиск по ФИО, организации, договору или курсу"
+            >
+
+            <!-- Год: 4-значное значение -->
+            <input
+                    type="text"
+                    class="form-control flex-grow-0 text-center"
+                    id="students_search_year"
+                    placeholder="Год"
+                    aria-label="Фильтр по году"
+                    inputmode="numeric"
+                    maxlength="4"
+                    style="width:8ch"
+            >
+            <button class="btn btn-outline-secondary" type="submit">
+                Найти
+            </button>
+        </div>
+    </div>
+</form>
+
+<!-- Панель управления размером страницы -->
+<div class="row mb-2">
+    <div class="col-12 col-md-10 col-lg-8 mx-auto d-flex justify-content-between align-items-center gap-2">
+        <div class="d-flex align-items-center gap-2">
+            <label for="students_page_size" class="form-label mb-0 small text-muted">Показать по</label>
+            <select id="students_page_size" class="form-select form-select-sm" style="width:auto">
+                <option value="25">25</option>
+                <option value="50" selected>50</option>
+                <option value="100">100</option>
+                <option value="200">200</option>
+            </select>
+            <span class="small text-muted">записей</span>
+        </div>
+        <div id="students_summary" class="small text-muted"></div>
+    </div>
+</div>
+
+<!-- Вывод -->
+<div id="students_output" class="row">
+    <div class="col-12 px-2 px-sm-3 px-md-4">
+        <div class="table-responsive">
+            <table id="students_table" class="table table-sm table-bordered align-middle">
+                <!-- thead/tbody генерируются скриптом -->
+            </table>
+        </div>
+        <nav aria-label="Навигация по страницам">
+            <ul id="students_pagination" class="pagination justify-content-center mt-3"></ul>
+        </nav>
+    </div>
+</div>
+
+<style>
+    /* Заголовки таблицы по центру */
+    #students_table, #students_table th, #students_table td {
+        border: 1px solid var(--bs-border-color);
+    }</style>
+
+
+<script>
+    (() => {
+        const form        = document.getElementById('student_search_form');
+        const inputReq    = document.getElementById('students_search_request');
+        const inputYear   = document.getElementById('students_search_year');
+        const submitBtn   = form?.querySelector('button[type="submit"]');
+        const tableEl     = document.getElementById('students_table');
+        const pagEl       = document.getElementById('students_pagination');
+        const summaryEl   = document.getElementById('students_summary');
+        const pageSizeEl  = document.getElementById('students_page_size');
+
+        const state = {
+            page: 0,
+            size: parseInt(pageSizeEl?.value || '50', 10),
+            requests: '',
+            year: null,
+            totalPages: 0,
+            totalElements: 0
+        };
+
+        pageSizeEl?.addEventListener('change', () => {
+            state.size = parseInt(pageSizeEl.value || '50', 10);
+            loadPage(0);
+        });
+
+        form?.addEventListener('submit', (e) => {
+            e.preventDefault();
+            state.page = 0;
+            state.requests = (inputReq?.value || '').trim();
+            const y = (inputYear?.value || '').trim();
+            state.year = /^\d{4}$/.test(y) ? parseInt(y, 10) : null;
+            loadPage(0);
+        });
+
+        async function loadPage(pageIndex) {
+            const params = new URLSearchParams();
+            params.set('page', String(pageIndex));
+            params.set('size', String(state.size));
+            if (state.requests) params.set('requests', state.requests);
+            if (state.year != null) params.set('year', String(state.year));
+
+            const url = `/reestr/contractStudent/getAll?${params.toString()}`;
+
+            // UI блокировка
+            const originalBtnHtml = submitBtn?.innerHTML;
+            if (submitBtn) { submitBtn.disabled = true; submitBtn.innerHTML = 'Загружаю…'; }
+
+            try {
+                const resp = await fetch(url, { method: 'GET', headers: { 'Accept': 'application/json' } });
+                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                const data = await resp.json(); // ожидается Spring Page<ContractStudent>
+
+                console.log('Сырой ответ сервера:', data);
+
+
+                state.page = data.number ?? pageIndex;
+                state.totalPages = data.totalPages ?? 0;
+                state.totalElements = data.totalElements ?? (data.content?.length ?? 0);
+
+                renderTable(data.content ?? []);
+                renderSummary();
+                renderPagination();
+
+                // Обновляем URL (без перезагрузки)
+                try {
+                    const u = new URL(window.location);
+                    u.searchParams.set('page', state.page);
+                    u.searchParams.set('size', state.size);
+                    state.year != null ? u.searchParams.set('year', state.year) : u.searchParams.delete('year');
+                    state.requests ? u.searchParams.set('requests', state.requests) : u.searchParams.delete('requests');
+                    window.history.replaceState({}, '', u);
+                } catch (_) {}
+            } catch (err) {
+                tableEl.innerHTML = '';
+                pagEl.innerHTML = '';
+                summaryEl.textContent = '';
+                showAlertBelowTable(`Ошибка запроса: ${err.message}`, 'danger');
+            } finally {
+                if (submitBtn) { submitBtn.disabled = false; submitBtn.innerHTML = originalBtnHtml || 'Найти'; }
+            }
+        }
+
+        function renderSummary() {
+            const current = state.totalPages ? (state.page + 1) : 0;
+            summaryEl.textContent = `Страница ${current} из ${state.totalPages}. Всего записей: ${state.totalElements}.`;
+        }
+
+        function renderTable(rows) {
+            if (!rows || rows.length === 0) {
+                tableEl.innerHTML = `
+      <tbody><tr><td class="text-center text-muted py-4">Ничего не найдено</td></tr></tbody>
+    `;
+                return;
+            }
+
+            const thead = `
+    <thead>
+      <tr>
+        <th scope="col">ФИО</th>
+        <th scope="col">Организация</th>
+        <th scope="col">ИНН</th>
+        <th scope="col">Курс</th>
+        <th scope="col">Номер договора</th>
+        <th scope="col">Сумма по договору</th>
+        <th scope="col">Сумма задолженности</th>
+        <th scope="col">Дата договора</th>
+      </tr>
+    </thead>
+  `;
+
+            let tbody = '<tbody>';
+
+            for (const r of rows) {
+                // --- Подсветка строки по долгу ---
+                const totalPriceNum = firstNumber(get(r, 'contract.totalPrice'));
+                const debtNum       = firstNumber(get(r, 'contract.debt'));
+
+                let rowClass = '';
+                if (Number.isFinite(debtNum) && Number.isFinite(totalPriceNum)) {
+                    if (debtNum <= 0) rowClass = 'debt-zero';              // зелёный для долга <= 0
+                    else if (debtNum === totalPriceNum) rowClass = 'debt-full';
+                    else if (debtNum > 0 && debtNum < totalPriceNum) rowClass = 'debt-partial';
+                }
+
+                tbody += `<tr class="${rowClass}">`;
+
+                // --- Данные ---
+                const fioText = joinName(r.studentLastName, r.studentFirstName, r.studentPatronymic) || '—';
+                const studentId = get(r, 'student.id');
+
+                const orgName = get(r, 'contract.organization.name') || null;
+                const orgInn  = get(r, 'contract.organization.inn')  || null;
+
+                const course  = get(r, 'contract.course.courseName') || '—';
+
+                const contractId   = get(r, 'contract.id');
+                const contractType = get(r, 'contract.type.displayName');
+                const numberDisplay = get(r,'contract.number')
+                    ? String(contractType) + "-" + (get(r,'contract.number'))
+                    : null;
+
+                const sumContract = formatMoney(firstNumber(get(r, 'contract.totalPrice')));
+                const sumDebt     = formatMoney(firstNumber(get(r, 'contract.debt')));
+                const contractDate = formatDate(get(r, 'contract.contractDate'));
+
+                // 1) ФИО → ссылка /reestr/student_info?id=student.id
+                if (studentId) {
+                    const url = buildUrl('/student_info', { id: studentId, selectedContractId: contractId });
+                    tbody += tdHtml(link(url, fioText), { isHtml: true });
+                } else {
+                    tbody += tdHtml(fioText);
+                }
+
+                // 2–3) Организация + ИНН
+                if (!orgName && !orgInn) {
+                    tbody += tdHtml('Физическое лицо');
+                    tbody += tdHtml('—');
+                } else {
+                    tbody += tdHtml(orgName);
+                    tbody += tdHtml(orgInn);
+                }
+
+                // 4) Курс
+                tbody += tdHtml(course);
+
+                // 5) Номер договора → ссылка /reestr/contract_info?id=<id>
+                if (contractId && numberDisplay) {
+                    const url = buildUrl('/contract_info', { id: contractId });
+                    tbody += tdHtml(link(url, numberDisplay), { isHtml: true });
+                } else {
+                    tbody += tdHtml('—');
+                }
+
+                // 6) Сумма по договору
+                tbody += tdHtml(sumContract, { isHtml: true });
+
+                // 7) Сумма задолженности
+                tbody += tdHtml(sumDebt, { isHtml: true });
+
+                // 8) Дата договора
+                tbody += tdHtml(contractDate, { isHtml: true });
+
+                tbody += '</tr>';
+            }
+
+            tbody += '</tbody>';
+            tableEl.innerHTML = thead + tbody;
+        }
+
+        function buildUrl(path, params = {}) {
+            const usp = new URLSearchParams();
+            for (const [k, v] of Object.entries(params)) {
+                if (v != null) usp.set(k, String(v));
+            }
+            const qs = usp.toString();
+            return qs ? `${path}?${qs}` : path;
+        }
+
+// Безопасная ссылка
+        function link(href, text) {
+            return `<a href="${escapeAttr(href)}">${escapeHtml(String(text))}</a>`;
+        }
+        function escapeAttr(s) {
+            return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+        }
+
+// Рендер <td>, центрирует «—» и placeholder-HTML
+        function tdHtml(val, { isHtml = false } = {}) {
+            const isEmpty =
+                val == null ||
+                (typeof val === 'string' && val.trim() === '') ||
+                (typeof val === 'string' && val.trim() === '—') ||
+                (typeof val === 'string' && /text-muted">—<\/span>/.test(val));
+
+            if (isEmpty) {
+                return `<td class="text-center"><span class="text-muted">—</span></td>`;
+            }
+
+            return isHtml ? `<td>${val}</td>` : `<td>${escapeHtml(String(val))}</td>`;
+        }
+
+        function renderPagination() {
+            const total = state.totalPages;
+            const current = state.page; // 0-based
+
+            if (!total || total <= 1) {
+                pagEl.innerHTML = '';
+                return;
+            }
+
+            const items = [];
+            const addItem = (label, page, disabled = false, active = false, aria = null) => {
+                const liClass = `page-item${disabled ? ' disabled' : ''}${active ? ' active' : ''}`;
+                const ariaCur = active ? ' aria-current="page"' : '';
+                const ariaLbl = aria ? ` aria-label="${aria}"` : '';
+                const btn = disabled
+                    ? `<span class="page-link"${ariaCur}${ariaLbl}>${label}</span>`
+                    : `<button type="button" class="page-link" data-page="${page}"${ariaCur}${ariaLbl}>${label}</button>`;
+                items.push(`<li class="${liClass}">${btn}</li>`);
+            };
+
+            // « первая / ‹ назад
+            addItem('«', 0, current === 0, false, 'Первая');
+            addItem('‹', current - 1, current === 0, false, 'Назад');
+
+            // Номера страниц — окно ~7
+            const windowSize = 7;
+            const half = Math.floor(windowSize / 2);
+            let start = Math.max(0, current - half);
+            let end = Math.min(total - 1, start + windowSize - 1);
+            start = Math.max(0, Math.min(start, end - windowSize + 1));
+
+            if (start > 0) {
+                addItem('1', 0, false, current === 0);
+                if (start > 1) items.push(`<li class="page-item disabled"><span class="page-link">…</span></li>`);
+            }
+            for (let p = start; p <= end; p++) addItem(String(p + 1), p, false, p === current);
+            if (end < total - 1) {
+                if (end < total - 2) items.push(`<li class="page-item disabled"><span class="page-link">…</span></li>`);
+                addItem(String(total), total - 1, false, current === total - 1);
+            }
+
+            // вперёд › / последняя »
+            addItem('›', current + 1, current >= total - 1, false, 'Вперёд');
+            addItem('»', total - 1, current >= total - 1, false, 'Последняя');
+
+            pagEl.innerHTML = items.join('');
+
+            // Делегирование кликов
+            pagEl.onclick = (e) => {
+                const btn = e.target.closest('[data-page]');
+                if (!btn) return;
+                const page = parseInt(btn.getAttribute('data-page'), 10);
+                if (Number.isNaN(page)) return;
+                if (page < 0 || page >= state.totalPages || page === state.page) return;
+                loadPage(page);
+            };
+        }
+
+        function showAlertBelowTable(msg, type = 'info') {
+            const alert = document.createElement('div');
+            alert.className = `alert alert-${type} mt-3`;
+            alert.textContent = msg;
+            tableEl.parentElement?.insertAdjacentElement('afterend', alert);
+            setTimeout(() => alert.remove(), 5000);
+        }
+
+        function tdHtml(val, { isHtml = false } = {}) {
+            // Пустые значения считаем «—»
+            const isEmpty =
+                val == null ||
+                (typeof val === 'string' && val.trim() === '') ||
+                (typeof val === 'string' && val.trim() === '—') ||
+                (typeof val === 'string' && /text-muted">—<\/span>/.test(val));
+
+            if (isEmpty) {
+                return `<td class="text-center"><span class="text-muted">—</span></td>`;
+            }
+
+            // Иначе — как есть (по умолчанию слева)
+            if (isHtml) return `<td>${val}</td>`;
+            return `<td>${escapeHtml(String(val))}</td>`;
+        }
+        // Вспомогательные
+        function isPrimitive(v) {
+            return v == null || ['string','number','boolean'].includes(typeof v);
+        }
+        function formatCell(v) {
+            if (v == null) return '<span class="text-muted">—</span>';
+            if (typeof v === 'boolean') return v ? 'Да' : 'Нет';
+            if (typeof v === 'number') return String(v);
+            if (typeof v === 'string') return escapeHtml(v);
+            const s = JSON.stringify(v);
+            return `<span title="${escapeHtml(s)}">${escapeHtml(truncate(s, 60))}</span>`;
+        }
+        function prettify(k) {
+            return k.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+        }
+        function truncate(s, n) { return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+        function escapeHtml(s) {
+            return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));
+        }
+
+        // (по желанию) авто-загрузка первой страницы:
+         loadPage(0);
+    })();
+
+    function get(obj, path) {
+        if (!obj || !path) return undefined;
+        return path.split('.').reduce((acc, key) => (acc == null ? undefined : acc[key]), obj);
+    }
+
+    // Первый непустой (не null/undefined/"" после trim) элемент
+    function firstNonEmpty(...vals) {
+        for (const v of vals) {
+            if (v == null) continue;
+            const s = (typeof v === 'string') ? v.trim() : v;
+            if (s !== '' && s !== null && s !== undefined) return s;
+        }
+        return null;
+    }
+
+    // Парсинг первого встретившегося числа (поддерживает строки вида "123 456,78")
+    function firstNumber(...vals) {
+        for (const v of vals) {
+            const n = parseNumber(v);
+            if (typeof n === 'number' && !Number.isNaN(n)) return n;
+        }
+        return null;
+    }
+
+    function parseNumber(v) {
+        if (v == null) return NaN;
+        if (typeof v === 'number') return v;
+        if (typeof v !== 'string') return NaN;
+        // убираем пробелы/неразрывные пробелы, меняем запятую на точку
+        const cleaned = v.replace(/\s|\u00A0/g, '').replace(',', '.');
+        const num = Number(cleaned);
+        return Number.isFinite(num) ? num : NaN;
+    }
+
+    // Формат валюты (по умолчанию RUB). Поменяй currency при необходимости.
+    function formatMoney(n) {
+        if (n == null || Number.isNaN(n)) return '<span class="text-muted">—</span>';
+        try {
+            return new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 2 }).format(n);
+        } catch {
+            return String(n);
+        }
+    }
+
+    // Формат даты ISO → dd.MM.yyyy
+    function formatDate(v) {
+        if (!v) return '<span class="text-muted">—</span>';
+        const d = new Date(v);
+        if (isNaN(+d)) return escapeHtml(String(v));
+        return d.toLocaleDateString('ru-RU'); // 04.09.2025
+    }
+
+    // Склейка ФИО с пропуском пустых частей
+    function joinName(last, first, patr) {
+        return [last, first, patr].filter(Boolean).join(' ');
+    }
+
+</script>

@@ -1,0 +1,681 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta th:name="csrf-token" th:content="${_csrf.token}"/>
+    <!-- Bootstrap -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <title>Договор</title>
+    <style>
+        :root { --radius:14px; --page-bg:#f6f8fb; }
+        body { background:var(--page-bg); }
+        .page-title{margin-bottom:.25rem;font-weight:600}
+        .page-sub{color:var(--bs-secondary-color)}
+        .surface{background:#fff;border:1px solid var(--bs-border-color);border-radius:var(--radius);padding:1rem}
+        @media (min-width:992px){.surface{padding:1.25rem}}
+        .table-wrap{background:#fff;border:1px solid var(--bs-border-color);border-radius:var(--radius);padding:1rem}
+        .fs-8{font-size:.95rem}
+        .form-text-muted{color:var(--bs-secondary-color);font-size:.85em}
+    </style>
+</head>
+<body>
+<div class="container py-4 fs-8">
+    <!-- Заголовок -->
+    <div class="mb-3">
+        <div class="d-flex align-items-center gap-2">
+            <a href="/reestr" class="text-decoration-none" aria-label="На главную">
+                <i class="bi bi-house-door-fill text-primary" style="font-size:1.2rem;"></i>
+            </a>
+            <h1 class="h4 page-title mb-0">Договор</h1>
+        </div>
+        <div class="page-sub">данные договора и список студентов</div>
+    </div>
+
+    <div class="row g-3">
+        <!-- Левая колонка -->
+        <div class="col-lg-5">
+            <form class="surface" id="contract_form">
+                <input type="hidden" id="contractId_ContractForm">
+
+                <!-- Блок: Основа договора -->
+                <div class="row g-3">
+                    <div class="col-6">
+                        <label for="contract_type_select" class="form-label">Тип договора</label>
+                        <select id="contract_type_select" class="form-select form-select-sm">
+                            <option value="UI">ЮИ</option>
+                            <option value="LD">ЛД</option>
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label for="contract_number_input" class="form-label">Номер</label>
+                        <input id="contract_number_input" type="text" class="form-control form-control-sm" placeholder="например 00242">
+                    </div>
+                    <div class="col-6">
+                        <label for="contract_date_input" class="form-label">Дата договора</label>
+                        <input id="contract_date_input" type="date" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-6">
+                        <label for="contract_payment_status" class="form-label">Статус оплаты</label>
+                        <select class="form-select form-select-sm" id="contract_payment_status">
+                            <option value="NONE">Не выбран</option>
+                            <option value="FULL_PREPAYMENT">100% предоплата</option>
+                            <option value="PARTIAL_30_70">30%/70%</option>
+                            <option value="PARTIAL_50_50">50%/50%</option>
+                            <option value="FULL_POSTPAYMENT">100% постоплата</option>
+                        </select>
+                    </div>
+                </div>
+
+                <hr class="my-3">
+
+                <!-- Даты обучения -->
+                <div class="row g-3">
+                    <div class="col-6">
+                        <label for="contract_start_date_of_training" class="form-label">Начало обучения</label>
+                        <input type="date" class="form-control form-control-sm" id="contract_start_date_of_training">
+                    </div>
+                    <div class="col-6">
+                        <label for="contract_graduation_date" class="form-label">Окончание обучения</label>
+                        <input type="date" class="form-control form-control-sm" id="contract_graduation_date">
+                    </div>
+                </div>
+
+                <hr class="my-3">
+
+                <!-- Менеджер / Курс -->
+                <div class="row g-3">
+                    <div class="col-6">
+                        <label for="contract_info_manager" class="form-label">Менеджер</label>
+                        <select class="form-select form-select-sm" id="contract_info_manager"></select>
+                    </div>
+                    <div class="col-6">
+                        <label for="contract_info_course" class="form-label">Курс</label>
+                        <select class="form-select form-select-sm" id="contract_info_course"></select>
+                    </div>
+                </div>
+
+                <hr class="my-3">
+
+                <!-- ЛПР -->
+                <div class="row g-3">
+                    <div class="col-6">
+                        <label for="lpr_name_input" class="form-label">ЛПР — Имя</label>
+                        <input id="lpr_name_input" type="text" class="form-control form-control-sm" placeholder="ФИО">
+                    </div>
+                    <div class="col-6">
+                        <label for="lpr_phone_input" class="form-label">ЛПР — Телефон</label>
+                        <input id="lpr_phone_input" type="text" class="form-control form-control-sm" placeholder="+7 (___) ___-__-__">
+                        <div class="form-text-muted">Формат +7 (XXX) XXX-XX-XX</div>
+                    </div>
+                </div>
+
+                <hr class="my-3">
+
+                <!-- Оплата -->
+                <div class="row g-3">
+                    <div class="col-6">
+                        <label for="price_per_student_input" class="form-label">Цена за одного</label>
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text">₽</span>
+                            <input id="price_per_student_input" type="number" step="0.01" min="0" class="form-control" placeholder="0.00">
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <label for="total_price_input" class="form-label">Итоговая сумма</label>
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text">₽</span>
+                            <!-- только для отображения, не редактируется и не отправляется -->
+                            <input id="total_price_input"
+                                   type="text"
+                                   class="form-control"
+                                   placeholder="Вычисляется на сервере"
+                                   readonly
+                                   disabled>
+                        </div>
+                        <div class="form-text text-muted">Сумма вычисляется на сервере: цена × количество студентов</div>
+                    </div>
+                    <div class="col-12">
+                        <div class="d-flex justify-content-between small">
+                            <span class="fw-semibold">Долг:</span>
+                            <span id="contract_debt_text">—</span>
+                        </div>
+                        <div class="col-12 mt-2">
+                            <button id="showPaymentsBtn" type="button" class="btn btn-outline-secondary btn-sm w-100">
+                                <i class="bi bi-clock-history me-1"></i> История платежей
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <hr class="my-3">
+
+                <!-- Новые поля: Трек-номер / Дата отправки -->
+                <div class="row g-3">
+                    <div class="col-6">
+                        <label for="track_number_input" class="form-label">Трек-номер</label>
+                        <input id="track_number_input" type="text" class="form-control form-control-sm" placeholder="например ZD123456789RU">
+                    </div>
+                    <div class="col-6">
+                        <label for="dispatch_date_input" class="form-label">Дата отправки</label>
+                        <input id="dispatch_date_input" type="date" class="form-control form-control-sm">
+                    </div>
+                </div>
+
+                <hr class="my-3">
+
+                <!-- ЭДО / СБИС + дата подписания -->
+                <div class="row g-3 align-items-end">
+                    <div class="col-6">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="edo_sbis_checkbox">
+                            <label class="form-check-label" for="edo_sbis_checkbox">
+                                Заключен через ЭДО/СБИС
+                            </label>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <label for="signed_date_input" class="form-label">Дата заключения/получения оригинала</label>
+                        <input id="signed_date_input" type="date" class="form-control form-control-sm">
+                    </div>
+                </div>
+
+
+                <hr class="my-3">
+
+                <!-- Организация (если есть) -->
+                <div class="surface bg-light border-0 p-3 mb-3" id="organization_info">
+                    <h6 class="mb-2">Организация</h6>
+                    <div class="row g-3">
+                        <div class="col-8">
+                            <div class="small text-secondary">Название</div>
+                            <div id="contract_organization_name" class="fw-semibold"></div>
+                        </div>
+                        <div class="col-4">
+                            <div class="small text-secondary">ИНН</div>
+                            <div id="contract_organization_inn" class="fw-semibold"></div>
+                        </div>
+                        <div class="col-12 mt-2">
+                            <div class="small text-secondary">Адрес</div>
+                            <div id="contract_organization_address" class="fw-semibold"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <button type="button" class="btn btn-primary w-100" onclick="fetchUpdateContract()">
+                    <i class="bi bi-save me-1"></i> Сохранить
+                </button>
+            </form>
+        </div>
+
+        <!-- Правая колонка: студенты -->
+        <div class="col-lg-7">
+            <h4 class="text-primary mb-2">Список студентов договора</h4>
+            <div class="table-wrap">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead class="table-light">
+                        <tr>
+                            <th>ФИО</th>
+                            <th>Образование</th>
+                            <th>СНИЛС</th>
+                        </tr>
+                        </thead>
+                        <tbody id="contract_students_table_body"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="paymentsHistoryModal" tabindex="-1" aria-hidden="true" aria-labelledby="paymentsHistoryModalLabel">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="paymentsHistoryModalLabel">История платежей</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body">
+                <!-- Состояние загрузки / ошибки -->
+                <div id="paymentsHistoryStatus" class="mb-2 text-center text-muted">Загрузка...</div>
+
+                <!-- Таблица платежей -->
+                <div class="table-responsive">
+                    <table class="table table-sm table-striped mb-0" id="paymentsHistoryTable">
+                        <thead class="table-light">
+                        <tr>
+                            <th style="width:12rem">Дата поступления</th>
+                            <th>Сумма</th>
+                            <th>Номер платежа</th>
+                        </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+
+                <!-- Пустой стейт -->
+                <div id="paymentsHistoryEmpty" class="text-center text-muted mt-3" style="display:none">
+                    Платежей не найдено
+                </div>
+            </div>
+            <div class="modal-footer">
+                <small class="text-muted me-auto">Сортировка по дате поступления (по убыванию)</small>
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Закрыть</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    const csrfTokenFromMeta = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+
+    /* ===== helpers ===== */
+    const toISODate = (s) => {
+        if (!s) return '';
+        const d = new Date(s);
+        if (Number.isNaN(d.getTime())) return '';
+        return d.toISOString().slice(0,10);
+    };
+    const money = (v) => (v ?? v === 0) ? new Intl.NumberFormat('ru-RU').format(v) + ' ₽' : '—';
+
+    function setIfExists(elId, value) {
+        const el = document.getElementById(elId);
+        if (!el) return;
+        if (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA') {
+            el.value = value ?? '';
+        } else {
+            el.textContent = (value ?? '') + '';
+        }
+    }
+    function selectValueIfPresent(selectId, value) {
+        const sel = document.getElementById(selectId);
+        if (!sel || value == null) return;
+        const opt = sel.querySelector(`option[value="${CSS.escape(value)}"]`);
+        if (opt) sel.value = value;
+    }
+
+    /* ===== справочники ===== */
+    async function fetchManagers() {
+        try { const r = await fetch('/reestr/managers/getAll'); if (!r.ok) throw 0; return await r.json(); }
+        catch { return []; }
+    }
+    async function fetchCourses() {
+        try { const r = await fetch('/reestr/courses/getAll'); if (!r.ok) throw 0; return await r.json(); }
+        catch { return []; }
+    }
+    function fillSelect(list, selectId, labelField) {
+        const sel = document.getElementById(selectId);
+        sel.innerHTML = '';
+        list.forEach(item => {
+            const opt = document.createElement('option');
+            opt.value = item.id;
+            opt.textContent = item[labelField];
+            sel.appendChild(opt);
+        });
+    }
+
+    /* ======== КУРС: сначала категории, затем курсы (авто-раскрытие) ======== */
+    let COURSES = [];
+    let CURRENT_CATEGORY = null;
+
+    function getUniqueCategories() {
+        return [...new Set(COURSES.map(c => c?.category).filter(Boolean))]
+            .sort((a, b) => String(a).localeCompare(String(b), 'ru', { sensitivity: 'base' }));
+    }
+
+    // аккуратно «переоткрываем» нативный селект (Chrome поддерживает showPicker)
+    function reopenDropdown(selectEl) {
+        if (!selectEl) return;
+        if (typeof selectEl.showPicker === 'function') {
+            try { selectEl.showPicker(); return; } catch {}
+        }
+        // фолбэк: синтетические события
+        setTimeout(() => {
+            try {
+                selectEl.focus();
+                selectEl.dispatchEvent(new MouseEvent('mousedown', { bubbles:true, cancelable:true, view:window }));
+                selectEl.dispatchEvent(new MouseEvent('mouseup',   { bubbles:true, cancelable:true, view:window }));
+                selectEl.dispatchEvent(new MouseEvent('click',     { bubbles:true, cancelable:true, view:window }));
+            } catch {}
+        }, 0);
+    }
+
+    function populateCourseCategories(opts = { autoOpen:false }) {
+        CURRENT_CATEGORY = null;
+        const sel = document.getElementById('contract_info_course');
+        if (!sel) return;
+        sel.innerHTML = '';
+
+        const ph = document.createElement('option');
+        ph.textContent = '— выберите категорию —';
+        ph.disabled = true; ph.selected = true; ph.hidden = true;
+        sel.appendChild(ph);
+
+        getUniqueCategories().forEach(cat => {
+            const o = document.createElement('option');
+            o.textContent = cat;
+            o.value = '__cat__:' + cat;
+            o.dataset.type = 'category';
+            sel.appendChild(o);
+        });
+
+        if (opts.autoOpen) reopenDropdown(sel);
+    }
+
+    function populateCoursesByCategory(category, opts = { autoOpen:false }) {
+        CURRENT_CATEGORY = category;
+        const sel = document.getElementById('contract_info_course');
+        if (!sel) return;
+        sel.innerHTML = '';
+
+        const ph = document.createElement('option');
+        ph.textContent = '— выберите курс —';
+        ph.disabled = true; ph.selected = true; ph.hidden = true;
+        sel.appendChild(ph);
+
+        const back = document.createElement('option');
+        back.textContent = '← Категории';
+        back.value = '__back__';
+        back.dataset.type = 'back';
+        sel.appendChild(back);
+
+        COURSES.filter(c => c?.category === category).forEach(c => {
+            const o = document.createElement('option');
+            o.textContent = c.courseName;
+            o.value = String(c.id); // value = id (как и ожидалось ранее)
+            sel.appendChild(o);
+        });
+
+        if (opts.autoOpen) reopenDropdown(sel);
+    }
+
+    function initCourseSelectWithCategories(courses) {
+        COURSES = Array.isArray(courses) ? courses.filter(c => !c.deleted) : [];
+        populateCourseCategories(); // стартово показываем категории (без авто-раскрытия)
+    }
+
+    function selectCourseByIdIfExists(courseId) {
+        if (!courseId) return;
+        const course = COURSES.find(c => String(c.id) === String(courseId));
+        if (!course) return;
+        populateCoursesByCategory(course.category, { autoOpen:false });
+        const sel = document.getElementById('contract_info_course');
+        if (sel) sel.value = String(courseId);
+    }
+
+    // навигация категория/назад/курс
+    document.getElementById('contract_info_course').addEventListener('change', function () {
+        const opt = this.options[this.selectedIndex];
+        if (!opt) return;
+
+        if (opt.dataset.type === 'category') {
+            const cat = opt.value.slice('__cat__:'.length);
+            populateCoursesByCategory(cat, { autoOpen:true });
+            return;
+        }
+        if (opt.dataset.type === 'back') {
+            populateCourseCategories({ autoOpen:true });
+            return;
+        }
+        // здесь выбран конкретный курс — ничего не открываем
+    });
+
+    /* ===== загрузка контракта ===== */
+    async function fetchContractInfo() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const contractId = urlParams.get('id');
+        if (!contractId) return;
+
+        try {
+            const r = await fetch(`/reestr/contract_info?id=${encodeURIComponent(contractId)}`);
+            if (!r.ok) throw new Error('HTTP '+r.status);
+            const c = await r.json();
+            window.currentContract = c; // сохраняем глобально для кнопки истории платежей
+
+
+            setIfExists('contractId_ContractForm', c.id);
+            setIfExists('contract_number_input', c.number ?? '');
+            setIfExists('contract_type_select', c.type?.code ?? c.type ?? 'UI');
+            setIfExists('contract_date_input', toISODate(c.contractDate));
+
+            const statusCode = c.status?.code ?? c.paymentStatus ?? 'NONE';
+            selectValueIfPresent('contract_payment_status', statusCode);
+
+            setIfExists('contract_start_date_of_training', toISODate(c.startDateOfTraining));
+            setIfExists('contract_graduation_date', toISODate(c.graduationDate));
+
+            selectValueIfPresent('contract_info_manager', c.manager?.id);
+
+            // курс: раскрываем нужную категорию и выставляем курс, если он есть
+            if (c.course?.id) {
+                selectCourseByIdIfExists(c.course.id);
+            }
+
+            setIfExists('lpr_name_input',  c.lprName  ?? '');
+            setIfExists('lpr_phone_input', c.lprPhone ?? '');
+
+            setIfExists('price_per_student_input', c.pricePerStudent ?? '');
+
+            // новые поля
+            setIfExists('track_number_input', c.trackNumber ?? '');
+            setIfExists('dispatch_date_input', toISODate(c.dispatchDate));
+
+            const cbEdo = document.getElementById('edo_sbis_checkbox');
+            cbEdo.checked = !!c.edoSbis;
+
+            setIfExists('signed_date_input', toISODate(c.signedDate));
+
+            // итоговая сумма только отображается
+            document.getElementById('total_price_input').value = (c.totalPrice ?? c.total_price ?? '') || '';
+
+            // долг
+            const debtVal = Number(c.debt);
+            document.getElementById('contract_debt_text').textContent =
+                Number.isFinite(debtVal)
+                    ? (debtVal < 0 ? ('ПЕРЕПЛАТА: ' + money(Math.abs(debtVal))) : money(debtVal))
+                    : '—';
+            // организация
+            const orgWrap = document.getElementById('organization_info');
+            if (c.organization) {
+                orgWrap.style.display = 'block';
+                setIfExists('contract_organization_name', c.organization.name || '');
+                setIfExists('contract_organization_inn',  c.organization.inn  || '');
+                setIfExists('contract_organization_address', c.organization.address || '');
+            } else {
+                orgWrap.style.display = 'none';
+            }
+
+            // студенты
+            const tbody = document.getElementById('contract_students_table_body');
+            tbody.innerHTML = '';
+            (c.contractStudents || []).forEach(cs => {
+                const tr = document.createElement('tr');
+
+                const fio = [cs.student?.lastName, cs.student?.firstName, cs.student?.patronymic]
+                    .filter(Boolean).join(' ') || '—';
+                const fioTd = document.createElement('td');
+                const a = document.createElement('a');
+                if (cs.student?.id) {
+                    a.href = `student_info?id=${encodeURIComponent(cs.student.id)}&selectedContractId=${encodeURIComponent(c.id)}`;
+                }
+                a.className = 'text-decoration-none';
+                a.textContent = fio;
+                fioTd.appendChild(a);
+                tr.appendChild(fioTd);
+
+                const edu = cs.studentEducationLevel?.displayName || cs.student?.educationLevel || '—';
+                const eduTd = document.createElement('td'); eduTd.textContent = edu; tr.appendChild(eduTd);
+
+                const snilsTd = document.createElement('td'); snilsTd.textContent = cs.student?.snils || '—'; tr.appendChild(snilsTd);
+
+                tbody.appendChild(tr);
+            });
+
+        } catch (e) { console.error('Ошибка загрузки контракта', e); }
+    }
+
+    /* ===== сохранение (totalPrice НЕ отправляем) ===== */
+    async function fetchUpdateContract() {
+        const id = document.getElementById('contractId_ContractForm').value;
+        if (!id) return;
+
+        const type = document.getElementById('contract_type_select').value;              // UI/LD
+        const number = document.getElementById('contract_number_input').value.trim();
+        const contractDate = document.getElementById('contract_date_input').value || null;
+        const status = document.getElementById('contract_payment_status').value;         // NONE/...
+        const startDate = document.getElementById('contract_start_date_of_training').value || null;
+        const graduationDate = document.getElementById('contract_graduation_date').value || null;
+
+        const managerId = document.getElementById('contract_info_manager').value;
+        const courseId  = document.getElementById('contract_info_course').value;
+
+        const edoSbis    = document.getElementById('edo_sbis_checkbox').checked;
+        const signedDate = document.getElementById('signed_date_input').value || null;
+
+
+        const lprName  = document.getElementById('lpr_name_input').value.trim();
+        const lprPhone = document.getElementById('lpr_phone_input').value.trim();
+
+        const ppsRaw = document.getElementById('price_per_student_input').value;
+        const pricePerStudent = ppsRaw === '' ? '' : String(parseFloat(ppsRaw.toString().replace(',', '.')) || 0);
+
+        // Новые поля
+        const trackNumber = document.getElementById('track_number_input').value.trim();
+        const dispatchDate = document.getElementById('dispatch_date_input').value || null;
+
+        const data = {
+            type: type,
+            number: number,
+            contractDate: contractDate,
+            status: status,
+            startDateOfTraining: startDate,
+            graduationDate: graduationDate,
+            manager:{ id: managerId },
+            course:{ id: courseId },
+            lprName: lprName,
+            lprPhone: lprPhone,
+            pricePerStudent: pricePerStudent,
+            trackNumber: trackNumber,
+            dispatchDate: dispatchDate,
+            edoSbis: edoSbis,
+            signedDate: signedDate
+        };
+
+        try {
+            const res = await fetch(`/reestr/contract/edit/${encodeURIComponent(id)}`, {
+                method: 'POST',
+                headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": csrfTokenFromMeta},
+                body: JSON.stringify(data)
+            });
+            if (!res.ok) throw new Error('HTTP '+res.status);
+
+            await fetchContractInfo(); // перечитать для обновления totalPrice/debt
+            console.log('Контракт сохранён');
+        } catch (e) {
+            console.error('Не удалось сохранить контракт', e);
+            alert('Ошибка сохранения контракта');
+        }
+    }
+
+    /* ===== init ===== */
+    document.addEventListener('DOMContentLoaded', async () => {
+        const [managers, courses] = await Promise.all([fetchManagers(), fetchCourses()]);
+        fillSelect(managers, 'contract_info_manager', 'managerName');
+        initCourseSelectWithCategories(courses); // ← курс: категории
+
+        await fetchContractInfo();
+
+        // простая маска для ЛПР-телефона
+        document.getElementById('lpr_phone_input').addEventListener('input', (e) => {
+            let d = e.target.value.replace(/\D/g,'');
+            if (!d.startsWith('7')) d = d.startsWith('8') ? '7' + d.slice(1) : '7' + d;
+            if (d.length > 11) d = d.slice(0,11);
+            const p1=d.slice(1,4), p2=d.slice(4,7), p3=d.slice(7,9), p4=d.slice(9,11);
+            let out = '+7';
+            if (p1) out += ' ('+p1+(p1.length===3?')':'');
+            if (p2) out += ' '+p2;
+            if (p3) out += '-'+p3;
+            if (p4) out += '-'+p4;
+            e.target.value = out;
+        });
+    });
+
+    /* ====== Payments history (используем данные из c.payments) ====== */
+    function formatDateForTable(s) {
+        if (!s) return '—';
+        const d = new Date(s);
+        if (Number.isNaN(d.getTime())) return String(s);
+        return d.toLocaleDateString('ru-RU', { year:'numeric', month:'2-digit', day:'2-digit' });
+    }
+
+    function showPaymentsHistoryModal(payments) {
+        const modalEl = document.getElementById('paymentsHistoryModal');
+        const statusEl = document.getElementById('paymentsHistoryStatus');
+        const tbody = document.querySelector('#paymentsHistoryTable tbody');
+        const emptyEl = document.getElementById('paymentsHistoryEmpty');
+
+        // сброс
+        tbody.innerHTML = '';
+        emptyEl.style.display = 'none';
+        statusEl.style.display = 'block';
+        statusEl.textContent = 'Загрузка...';
+
+        // показать модал (Bootstrap)
+        const bsModal = new bootstrap.Modal(modalEl, { backdrop: 'static', keyboard: true });
+        bsModal.show();
+
+        if (!payments || payments.length === 0) {
+            statusEl.style.display = 'none';
+            emptyEl.style.display = 'block';
+            return;
+        }
+
+        // сортировка по дате поступления (последние сверху)
+        payments.sort((a, b) => new Date(b.receivedAt).getTime() - new Date(a.receivedAt).getTime());
+
+        const rows = payments.map(p => {
+            const dateText = formatDateForTable(p.receivedAt);
+            const amountText = (p.amount ?? 0).toLocaleString('ru-RU') + ' ₽';
+            const paymentNumber = p.paymentNumber || '—';
+            return `<tr>
+                    <td class="align-middle" style="white-space:nowrap">${dateText}</td>
+                    <td class="align-middle">${amountText}</td>
+                    <td class="align-middle">${paymentNumber}</td>
+                </tr>`;
+        }).join('');
+
+        tbody.innerHTML = rows;
+        statusEl.style.display = 'none';
+    }
+
+    // hookup кнопки после загрузки контракта
+    document.addEventListener('DOMContentLoaded', () => {
+        const btn = document.getElementById('showPaymentsBtn');
+        if (!btn) return;
+
+        btn.addEventListener('click', () => {
+            // используем payments из уже загруженного контракта
+            const idEl = document.getElementById('contractId_ContractForm');
+            const contractId = idEl ? idEl.value : null;
+            if (!contractId) {
+                alert('ID контракта не найден.');
+                return;
+            }
+
+            // предполагаем, что переменная c (данные контракта) уже есть
+            if (window.currentContract && Array.isArray(window.currentContract.payments)) {
+                showPaymentsHistoryModal(window.currentContract.payments);
+            } else {
+                alert('Данные по платежам не загружены.');
+            }
+        });
+    });
+</script>
+
+
+</body>
+</html>

@@ -1,0 +1,209 @@
+<!-- templates/reestr/student_info_fragments/notifications.html -->
+<div th:fragment="content">
+    <h6 class="mb-3">Шаблоны уведомлений</h6>
+
+    <div id="notifGrid" class="notif-grid" aria-live="polite" aria-busy="false"></div>
+    <div id="notifEmpty" class="notif-empty d-none">
+        <i class="bi bi-inboxes"></i>
+        <div class="fw-semibold mt-1">Шаблоны не найдены</div>
+    </div>
+
+    <!-- Предпросмотр -->
+    <div class="modal fade" id="previewModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Предпросмотр шаблона</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+                </div>
+                <div class="modal-body">
+                    <iframe id="previewIframe" style="width:100%; height:500px; border:1px solid #ddd; border-radius:4px;"></iframe>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        .notif-grid{ display:grid; gap:.75rem; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+        .notif-card{ border:1px solid var(--bs-border-color); border-radius:.75rem; background:#fff; padding:.75rem; }
+        .notif-card .title{ font-weight:600; }
+        .notif-empty{ border:1px dashed var(--bs-border-color); background:#fafafa; border-radius:.75rem; padding:1rem; text-align:center; color:var(--bs-secondary-color); }
+        .notif-skeleton{ border:1px solid var(--bs-border-color); border-radius:.75rem; background:linear-gradient(90deg,#eee,#fafafa,#eee); background-size:200% 100%; animation: sk 1.2s infinite; height:120px; }
+        @keyframes sk{ 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+    </style>
+
+    <script>
+        (function(){
+            const q = (sel) => document.querySelector(sel);
+            let templates = [];
+
+            function normalizeTemplates(data) {
+                const arr = Array.isArray(data) ? data :
+                    Array.isArray(data?.content) ? data.content :
+                        Array.isArray(data?.items) ? data.items : [];
+                return arr.map(t => ({
+                    id:   t.id,
+                    name: t.templateName || t.name || t.displayName || t.title || '(без названия)',
+                    body: t.bodyHtml || t.body || t.html || t.content || t.text || ''
+                }));
+            }
+
+            const requiresDiploma   = (tpl) => /\$\{\s*diploma\s*}/i.test((tpl?.body ?? '').toString());
+            const requiresShipment  = (tpl) => /\$\{\s*diplomaTrackNumber\s*}/i.test((tpl?.body ?? '').toString()) || /\$\{\s*diplomaShipDate\s*}/i.test((tpl?.body ?? '').toString());
+
+            async function fetchTemplates() {
+                const grid = q('#notifGrid'); const empty = q('#notifEmpty');
+                grid.setAttribute('aria-busy','true'); empty.classList.add('d-none');
+                grid.innerHTML = Array.from({length:4}).map(()=>'<div class="notif-skeleton"></div>').join('');
+                try{
+                    const res = await fetch('/emailTemplate/getAllEmailTemplates', { headers:{ 'Accept':'application/json' }, credentials:'same-origin' });
+                    if(!res.ok) throw new Error(`HTTP ${res.status}`);
+                    const raw = await res.json();
+                    templates = normalizeTemplates(raw);
+                    renderGrid();
+                } catch(e){
+                    console.error(e); grid.innerHTML=''; empty.classList.remove('d-none'); showToast('Не удалось загрузить шаблоны уведомлений','error');
+                } finally { grid.setAttribute('aria-busy','false'); }
+            }
+
+            function renderGrid(){
+                const grid=q('#notifGrid'); const empty=q('#notifEmpty');
+                grid.innerHTML=''; if(!templates.length){ empty.classList.remove('d-none'); return; } empty.classList.add('d-none');
+
+                templates.forEach(t=>{
+                    const card=document.createElement('div'); card.className='notif-card';
+                    card.innerHTML = `
+            <div class="title">${t.name}</div>
+            <div class="actions mt-2 d-flex gap-2">
+              <button class="btn btn-outline-primary btn-sm act-preview"><i class="bi bi-eye me-1"></i>Предпросмотр</button>
+              <button class="btn btn-primary btn-sm act-send"><i class="bi bi-envelope-check me-1"></i>Отправить</button>
+            </div>`;
+                    card.querySelector('.act-preview').addEventListener('click', () => previewTemplate(t));
+                    card.querySelector('.act-send').addEventListener('click', () => sendTemplateToCurrentEntity(t));
+                    grid.appendChild(card);
+                });
+            }
+
+            function previewTemplate(t) {
+                const iframe = q('#previewIframe');
+                const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+        <style>body{margin:0;padding:20px;background:#fff;font-family:system-ui,-apple-system,sans-serif}.preview-container{max-width:600px;margin:0 auto;border:1px solid #eee;border-radius:8px;padding:20px}img{max-width:100%;height:auto}</style></head>
+        <body><div class="preview-container">${t.body}</div></body></html>`;
+                iframe.srcdoc = html;
+                new bootstrap.Modal(q('#previewModal')).show();
+            }
+
+            function getCurrentStudentEmail() { return (q('#student_info_email')?.value || '').trim(); }
+
+            async function getDiplomasWithScan() {
+                const list = await window.DiplomaTab?.loadDiplomasForCurrentStudent?.(false) || [];
+                const data = window.DiplomaTab?.normalizeDiplomas ? window.DiplomaTab.normalizeDiplomas(list) : list;
+                return data.filter(d => !!d.scanCopy);
+            }
+            async function getDiplomasAny() {
+                const list = await window.DiplomaTab?.loadDiplomasForCurrentStudent?.(false) || [];
+                return window.DiplomaTab?.normalizeDiplomas ? window.DiplomaTab.normalizeDiplomas(list) : list;
+            }
+
+            function dialogSelectDiploma(diplomas, mode='attach'){
+                return new Promise(resolve=>{
+                    const title = (mode==='ship') ? 'Выберите диплом для подстановки даты отправления и трек-номера' : 'Выбор диплома для вложения';
+                    const modal=document.createElement('div'); modal.className='modal fade'; modal.tabIndex=-1;
+                    modal.innerHTML = `<div class="modal-dialog"><div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title">${title}</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button></div>
+            <div class="modal-body">
+              ${diplomas.length
+                        ? `<div class="list-group mb-3" style="max-height:260px;overflow:auto;">
+                    ${diplomas.map((d,i)=>`
+                      <label class="list-group-item list-group-item-action">
+                        <input class="form-check-input me-2" type="radio" name="diplomaOption" value="${d.id || d.uuid || d.diplomaId || ''}" ${i===0?'checked':''}>
+                        <span><strong>${d.diplomaSeries || '—'} ${d.diplomaNumber || ''}</strong></span>
+                        <span class="text-secondary small ms-2">Рег. № ${d.registrationNumber || '—'}</span>
+                        <div class="text-secondary small">Дата: ${(d.issueDate||'').slice(0,10) || '—'} · Трек: ${d.trackNumber || '—'}
+                          ${d.appendixSeries || d.appendixNumber ? `· Прил.: ${d.appendixSeries || '—'} ${d.appendixNumber || ''}` : ''}</div>
+                      </label>`).join('')}
+                  </div>`
+                        : `<div class="text-secondary">${mode==='ship'
+                            ? 'Нет итоговых документов — сначала создайте диплом (с датой/треком).'
+                            : 'Дипломов со сканом нет — можно отправить письмо без вложения.'}
+                  </div>`}
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Отмена</button>
+              ${mode==='attach'?`<button type="button" class="btn btn-outline-primary" id="btn-no-attach">Без вложения</button>`:''}
+              <button type="button" class="btn btn-primary" id="btn-apply" ${diplomas.length?'':'disabled'}>${mode==='ship'?'Продолжить':'Отправить с вложением'}</button>
+            </div></div></div>`;
+
+                    document.body.appendChild(modal);
+                    const bs = new bootstrap.Modal(modal);
+                    const cleanup = (res)=>{ bs.hide(); modal.addEventListener('hidden.bs.modal', ()=>modal.remove(), {once:true}); resolve(res); };
+                    if (mode==='attach') modal.querySelector('#btn-no-attach')?.addEventListener('click', ()=>cleanup(''));
+                    modal.querySelector('#btn-apply')?.addEventListener('click', ()=>{
+                        const checked = modal.querySelector('input[name="diplomaOption"]:checked'); cleanup(checked ? checked.value : '');
+                    });
+                    modal.addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ const btn=modal.querySelector('#btn-apply'); if(!btn.disabled) btn.click(); }});
+                    bs.show();
+                }).then(v => v===undefined ? null : v);
+            }
+
+            async function sendTemplateToCurrentEntity(tpl){
+                const entityId = document.getElementById('contractStudentId_form')?.value?.trim() || '';
+                if (!entityId) { showToast('Сначала выберите договор студента', 'info'); return; }
+
+                const email = getCurrentStudentEmail();
+                if (!email) { showToast('У выбранного студента не указан e-mail', 'error'); return; }
+
+                const needsAttach = requiresDiploma(tpl);
+                const needsShip   = requiresShipment(tpl);
+
+                let selectedDiplomaId = '';
+
+                try {
+                    if (needsShip) {
+                        const diplomas = await getDiplomasAny();
+                        if (!diplomas.length) { showToast('Нет итоговых документов для подстановки даты/трека', 'error'); return; }
+                        const userChoice = await dialogSelectDiploma(diplomas, 'ship');
+                        if (userChoice === null) { showToast('Отправка отменена', 'info'); return; }
+                        if (!userChoice) { showToast('Нужно выбрать диплом', 'error'); return; }
+                        selectedDiplomaId = userChoice;
+                    } else if (needsAttach) {
+                        const diplomasWithScan = await getDiplomasWithScan();
+                        const userChoice = await dialogSelectDiploma(diplomasWithScan, 'attach');
+                        if (userChoice === null) { showToast('Отправка отменена', 'info'); return; }
+                        selectedDiplomaId = userChoice; // '' — без вложения
+                    }
+                } catch (e) {
+                    console.warn('Diploma selection skipped:', e);
+                    if (needsShip) { showToast('Не удалось выбрать диплом для трека','error'); return; }
+                    selectedDiplomaId = '';
+                }
+
+                const closeWait = showStickyToast('Отправляем письмо…','info'); let closed=false; const safeClose=()=>{ if(!closed){ closeWait(); closed=true; } };
+
+                try{
+                    const params = new URLSearchParams({ entityId, emailTemplateId: tpl.id });
+                    if (selectedDiplomaId) params.append('diplomaId', selectedDiplomaId);
+
+                    const res = await fetch(`/email/send?${params.toString()}`, {
+                        method:'POST',
+                        headers:{ 'X-CSRF-TOKEN': csrfTokenFromMeta, 'Accept':'application/json' },
+                        credentials:'same-origin'
+                    });
+                    safeClose();
+                    if (res.ok) showToast(`Письмо отправлено на ${email}`,'success');
+                    else {
+                        let reason=''; try{ const t=await res.text(); reason = (t && t.length<500)?t:''; } catch{}
+                        showToast(`Ошибка отправки: ${res.status}${reason?' — '+reason:''}`,'error');
+                    }
+                } catch (e) {
+                    safeClose();
+                    showToast('Сетевой сбой при отправке','error');
+                }
+            }
+
+            document.addEventListener('DOMContentLoaded', () => {
+                document.getElementById('notifications-tab')?.addEventListener('shown.bs.tab', fetchTemplates);
+            });
+        })();
+    </script>
+</div>

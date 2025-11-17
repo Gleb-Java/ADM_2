@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta th:name="csrf-token" th:content="${_csrf.token}"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+
+    <!-- Bootstrap 5 CSS + Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+
+    <!-- Общий стиль -->
+    <link rel="stylesheet" href="../../static/styles/style.css">
+
+    <title>Карточка студента — аккуратно и без лишнего</title>
+
+    <style>
+        :root { --radius: 14px; --page-bg: #f6f8fb; }
+        body { background: var(--page-bg); }
+        .page-title { margin-bottom: .25rem; font-weight: 600; }
+        .page-sub { color: var(--bs-secondary-color); }
+        .nav-tabs { border: 0; gap: .25rem; }
+        .nav-tabs .nav-link {
+            border: 1px solid transparent; border-bottom: 0; color: var(--bs-body-color);
+            border-top-left-radius: var(--radius); border-top-right-radius: var(--radius);
+            padding: .6rem 1rem;
+        }
+        .nav-tabs .nav-link:hover { color: var(--bs-primary); }
+        .nav-tabs .nav-link.active {
+            background: #fff; border-color: var(--bs-border-color); border-bottom-color: #fff !important;
+            color: var(--bs-primary); box-shadow: 0 -1px 0 #fff;
+        }
+        .tab-surface { background: #fff; border: 1px solid var(--bs-border-color);
+            border-radius: 0 0 var(--radius) var(--radius); padding: 1rem; }
+        @media (min-width: 992px) { .tab-surface { padding: 1.25rem; } }
+
+        .table-wrap { background:#fff; border:1px solid var(--bs-border-color); border-radius: var(--radius); padding: 1rem; }
+        @media (min-width: 992px) { .table-wrap { padding: 1.25rem; } }
+
+        .fs-8 { font-size: .85rem; }
+
+        #toast-container{ position:fixed; right:1rem; bottom:1rem; display:flex; flex-direction:column; gap:.5rem; z-index:1080; pointer-events:none; }
+        #toast-container .toast{ pointer-events:auto; }
+
+        .page-gutters{ padding-inline: clamp(2rem, 8vw, 8rem); }
+    </style>
+</head>
+<body>
+<div class="container-fluid page-gutters py-4 fs-8">
+    <!-- Заголовок -->
+    <div class="mb-3">
+        <div class="d-flex align-items-center gap-2">
+            <a href="/reestr" class="text-decoration-none" aria-label="На главную">
+                <i class="bi bi-house-door-fill text-primary" style="font-size:1.2rem;"></i>
+            </a>
+            <h1 class="h4 page-title mb-0">Карточка студента</h1>
+        </div>
+        <div class="page-sub">данные студента и договоры</div>
+    </div>
+
+    <div class="row g-3 align-items-stretch" id="splitRow">
+        <!-- Левая колонка -->
+        <div class="col-12 col-lg-6" id="leftCol">
+            <!-- Вкладки -->
+            <ul class="nav nav-tabs" id="myTab" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="personal-tab" data-bs-toggle="tab" data-bs-target="#personal" type="button" role="tab" aria-controls="personal" aria-selected="true">Личные данные</button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="documents-tab" data-bs-toggle="tab" data-bs-target="#documents" type="button" role="tab" aria-controls="documents" aria-selected="false">Документы</button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="education-tab" data-bs-toggle="tab" data-bs-target="#education" type="button" role="tab" aria-controls="education" aria-selected="false">Обучение</button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="diploma-tab" data-bs-toggle="tab" data-bs-target="#diploma" type="button" role="tab" aria-controls="diploma" aria-selected="false">Итоговый документ</button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="notifications-tab" data-bs-toggle="tab" data-bs-target="#notifications" type="button" role="tab" aria-controls="notifications" aria-selected="false">Уведомления</button>
+                </li>
+            </ul>
+
+            <!-- Контент вкладок -->
+            <div class="tab-content tab-surface" id="myTabContent">
+                <!-- скрытые ids -->
+                <input type="hidden" id="studentId_form">
+                <input type="hidden" id="contractId_StudentForm">
+                <input type="hidden" id="contractStudentId_form">
+
+                <!-- Личные данные -->
+                <div class="tab-pane fade show active" id="personal" role="tabpanel" aria-labelledby="personal-tab">
+                    <div th:insert="~{reestr/student_info_fragments/personal :: content}"></div>
+                </div>
+
+                <!-- Документы -->
+                <div class="tab-pane fade" id="documents" role="tabpanel" aria-labelledby="documents-tab">
+                    <div th:insert="~{reestr/student_info_fragments/documents :: content}"></div>
+                </div>
+
+                <!-- Обучение -->
+                <div class="tab-pane fade" id="education" role="tabpanel" aria-labelledby="education-tab">
+                    <div th:insert="~{reestr/student_info_fragments/education :: content}"></div>
+                </div>
+
+                <!-- Итоговый документ -->
+                <div class="tab-pane fade" id="diploma" role="tabpanel" aria-labelledby="diploma-tab">
+                    <div th:insert="~{reestr/student_info_fragments/diploma :: content}"></div>
+                </div>
+
+                <!-- Уведомления -->
+                <div class="tab-pane fade" id="notifications" role="tabpanel" aria-labelledby="notifications-tab">
+                    <div th:insert="~{reestr/student_info_fragments/notifications :: content}"></div>
+                </div>
+
+                <button id="submitButton" type="button" class="btn btn-primary w-100 mt-3">Сохранить</button>
+
+                <form th:action="@{/admin/impersonate}" method="post" class="mt-3">
+                    <div class="d-grid">
+                        <input type="hidden" name="username" id="impersonateLogin"/>
+                        <button type="submit" class="btn btn-outline-primary btn-sm">
+                            <i class="bi bi-person-check me-1"></i> Войти от имени студента
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Правая колонка -->
+        <div class="col-12 col-lg-6" id="rightCol">
+            <h4 class="text-primary mb-2">Список договоров студента</h4>
+            <div class="table-wrap">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead class="table-light">
+                        <tr>
+                            <th>Договор</th>
+                            <th>Статус оплаты</th>
+                            <th>Статус</th>
+                            <th>Курс</th>
+                        </tr>
+                        </thead>
+                        <tbody id="student_contracts_table_body"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toasts -->
+    <div id="toast-container"></div>
+</div>
+
+<!-- Bootstrap JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<!-- Общая JS-логика страницы -->
+<script>
+    /* ===== Глобальные вспомогалки (доступны фрагментам) ===== */
+    (() => {
+        const meta = document.querySelector('meta[name="csrf-token"]');
+        const csrfTokenFromMeta = meta ? meta.getAttribute('content') : '';
+        window.csrfTokenFromMeta = csrfTokenFromMeta;
+
+        window.showToast = function(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const map = { success: 'success', error: 'danger', info: 'secondary' };
+            const toast = document.createElement('div');
+            toast.className = `toast align-items-center text-white border-0 show bg-${map[type] || 'secondary'}`;
+            toast.setAttribute('role','alert');
+            const body = document.createElement('div');
+            body.className = 'toast-body';
+            body.textContent = message; // безопасно
+            const close = document.createElement('button');
+            close.type = 'button'; close.className = 'btn-close btn-close-white me-2 m-auto'; close.setAttribute('aria-label','Close');
+            const wrap = document.createElement('div'); wrap.className = 'd-flex';
+            wrap.append(body, close); toast.append(wrap); container.appendChild(toast);
+            close.addEventListener('click', () => toast.remove());
+            setTimeout(() => toast.remove(), 5000);
+        };
+
+
+        window.showStickyToast = function(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return () => {};
+            const map = { success: 'success', error: 'danger', info: 'secondary' };
+            const toast = document.createElement('div');
+            toast.className = `toast align-items-center text-white border-0 show bg-${map[type] || 'secondary'}`;
+            toast.setAttribute('role','status');
+            toast.setAttribute('aria-live','polite');
+            toast.setAttribute('aria-atomic','true');
+            toast.innerHTML = `<div class="d-flex"><div class="toast-body d-flex align-items-center gap-2">
+      <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+      <span>${message}</span></div></div>`;
+            container.appendChild(toast);
+            return () => { toast.classList.add('hide'); toast.addEventListener('transitionend', () => toast.remove(), { once:true }); setTimeout(()=>toast.remove(), 600); };
+        };
+
+        window.toISODate = (s) => { if (!s) return ''; const d = new Date(s); if (Number.isNaN(d)) return s; return d.toISOString().slice(0,10); };
+
+        window.fileToBase64 = (file) => new Promise((res, rej) => { const r = new FileReader(); r.onload=()=>res(r.result.split(',')[1]); r.onerror=rej; r.readAsDataURL(file); });
+
+        window.detectMimeFromBase64 = (b64)=>{ try{ const bin=atob(b64.slice(0,64)); const bytes=[...bin].map(c=>c.charCodeAt(0));
+            const sig = bytes.slice(0,4).map(b=>b.toString(16).padStart(2,'0')).join('').toUpperCase();
+            if(sig.startsWith('25504446')) return 'application/pdf';
+            if(sig.startsWith('89504E47')) return 'image/png';
+            if(bytes[0]===0xFF&&bytes[1]===0xD8) return 'image/jpeg';
+            if(String.fromCharCode(...bytes.slice(0,4))==='GIF8') return 'image/gif';
+            if(String.fromCharCode(...bytes.slice(0,4))==='RIFF' && String.fromCharCode(...bytes.slice(8,12))==='WEBP') return 'image/webp';
+            return 'application/octet-stream'; } catch { return 'application/octet-stream'; } };
+
+        window.openBase64InNewTab = (base64)=>{ const mime=detectMimeFromBase64(base64); const byte=atob(base64); const chunks=[];
+            for(let i=0;i<byte.length;i+=512){ const slice=byte.slice(i,i+512); const nums=new Array(slice.length); for(let j=0;j<slice.length;j++) nums[j]=slice.charCodeAt(j); chunks.push(new Uint8Array(nums)); }
+            const blob=new Blob(chunks,{type:mime}); const url=URL.createObjectURL(blob); window.open(url,'_blank'); setTimeout(()=>URL.revokeObjectURL(url),1000); };
+
+        window.validateEmailValue = (v)=>{ if(!v) return {valid:true}; const ok=/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v); return {valid:ok, message:'Некорректный e-mail'}; };
+
+        window.validatePhoneValue = (v)=>{ if(!v) return {valid:true}; const ok=/^\+7 \(\d{3}\) \d{3}-\d{2}-\d{2}$/.test(v); return {valid:ok, message:'Телефон в формате +7 (XXX) XXX-XX-XX'}; };
+
+        window.validateSnilsValue = (v)=>{ if(!v) return {valid:true}; const fmt=/^\d{3}-\d{3}-\d{3} \d{2}$/; if(!fmt.test(v)) return {valid:false, message:'СНИЛС в формате XXX-XXX-XXX XX'};
+            const d=v.replace(/\D/g,''); const n=[...d].map(Number); const control = n.slice(9,11).join(''); let sum=0,w=9; for(let i=0;i<9;i++) sum+=n[i]*(w--);
+            let cs=0; if(sum<100) cs=sum; else if(sum===100||sum===101) cs=0; else { cs=sum%101; if(cs===100) cs=0; }
+            return {valid:String(cs).padStart(2,'0')===control, message:'Некорректный СНИЛС (контрольная сумма не сходится)'}; };
+
+        window.markValidity = (el,{valid,message})=>{ if(!el) return valid; if(valid){ el.classList.remove('is-invalid'); el.removeAttribute('title'); return true; }
+            el.classList.add('is-invalid'); if(message) el.setAttribute('title',message); showToast(message||'Проверьте заполнение поля','error'); return false; };
+
+        window.initTooltips = function(){ [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]')).forEach(el => new bootstrap.Tooltip(el)); }
+
+        window.getQueryParam = (name)=>{ try{ const u=new URL(window.location.href); return u.searchParams.get(name);}catch{ return null;} };
+
+        window.getStudentIdFromUrl = (url)=>{ try{ const u=new URL(url); return u.searchParams.get('id'); } catch { return null; } };
+
+        /* ===== API ===== */
+        window.getStudentInfoFromServer = (studentId) =>
+            fetch(`/reestr/student_info?id=${studentId}`, { method:'GET', headers:{ 'Content-Type':'application/json' } })
+                .then(r => { if(!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); });
+
+        window.fetchGetContractStudent = (studentId, contractId) =>
+            fetch(`/reestr/contractStudent/getContractStudent?studentId=${studentId}&contractId=${contractId}`, { method:'GET', headers:{ 'Content-Type':'application/json' } })
+                .then(r => { if(!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); });
+
+        /* ===== Сбор и отправка общих данных (обновление ContractStudent) ===== */
+        function collectContractStudentToJson() {
+            return {
+                studentLastName:        document.getElementById('student_info_lastName')?.value || '',
+                studentFirstName:       document.getElementById('student_info_firstName')?.value || '',
+                studentPatronymic:      document.getElementById('student_info_patronymic')?.value || '',
+                studentAddress:         document.getElementById('student_info_address')?.value || '',
+                studentEducationLevel:  document.getElementById('student_info_education')?.value || 'NONE',
+                studentPosition:        document.getElementById('student_info_position')?.value || '',
+                studentOrganizationName:document.getElementById('student_info_organization_name')?.value || '',
+                phone: document.getElementById('student_info_phone')?.value || '',
+                email: document.getElementById('student_info_email')?.value || '',
+                student: {
+                    snils:     document.getElementById('student_info_snils')?.value || '',
+                    birthDate: document.getElementById('student_info_birthDate')?.value || '',
+                    gender:    document.getElementById('student_info_gender')?.value || 'NONE'
+                },
+
+                documentsApproved: document.getElementById('documentsApproved')?.checked ?? false,
+
+                /* Обучение */
+                finalGrade:      document.getElementById('finalGrade')?.value || '',
+                finalGradeDate:  document.getElementById('finalGradeDate')?.value || '',
+                group:           (document.getElementById('groupName')?.value ? { name: document.getElementById('groupName').value } : null),
+
+                /* ЛК */
+                login: document.getElementById('login')?.value || '',
+                pass:  document.getElementById('pass')?.value || '',
+                link:  document.getElementById('link')?.value || ''
+            };
+        }
+
+        async function fetchPostUpdateContractStudent() {
+            const studentId  = document.getElementById('studentId_form').value;
+            const contractId = document.getElementById('contractId_StudentForm').value;
+
+            const contractStudent = collectContractStudentToJson();
+
+            const response = await fetch(`/reestr/contractStudent/updateContactStudent?studentId=${studentId}&contractId=${contractId}`, {
+                method:'POST',
+                headers:{ 'Content-Type':'application/json', 'X-CSRF-TOKEN': csrfTokenFromMeta },
+                body: JSON.stringify(contractStudent)
+            });
+            if (!response.ok) throw new Error(`Ошибка обновления контракта студента: ${response.status}`);
+
+
+        }
+
+        async function fetchPostUploadFiles() {
+            if (!window.DocumentsTab?.collectSelectedFiles) return;
+
+            const studentId  = document.getElementById('studentId_form').value;
+            const contractId = document.getElementById('contractId_StudentForm').value;
+            const contractStudentId = document.getElementById('contractStudentId_form').value;
+
+
+            const files = await window.DocumentsTab.collectSelectedFiles();
+            if (!files.length) return; // чтобы не падать, если ничего не выбрано
+
+            const fd = new FormData();
+            fd.append('studentId', studentId);
+            if (contractId) fd.append('contractId', contractId);
+            if (contractStudentId) fd.append('contractStudentId', contractStudentId);
+
+
+            files.forEach((it, idx) => {
+                fd.append('files', it.file, it.file.name);       // имя параметра ДОЛЖНО быть 'files'
+                fd.append('docTypes', it.docType);               // порядок соответствует files
+                fd.append('comments', it.comment ?? '');         // опционально
+            });
+
+            const resp = await fetch('/documents/upload', {
+                method: 'POST',
+                headers: { 'X-CSRF-TOKEN': window.csrfTokenFromMeta }, // Content-Type НЕ ставим вручную!
+                body: fd
+            });
+            if (!resp.ok) throw new Error(`Ошибка загрузки документов: ${resp.status}`);
+        }
+
+
+        function validateBeforeSubmit() {
+            const snilsEl = document.getElementById('student_info_snils');
+            const phoneEl = document.getElementById('student_info_phone');
+            const emailEl = document.getElementById('student_info_email');
+            const snilsOk = markValidity(snilsEl, validateSnilsValue(snilsEl?.value));
+            const phoneOk = markValidity(phoneEl, validatePhoneValue(phoneEl?.value));
+            const emailOk = markValidity(emailEl, validateEmailValue(emailEl?.value));
+            return snilsOk && phoneOk && emailOk;
+        }
+
+        async function submitAll() {
+            if (isSaving) return;
+            if (!validateBeforeSubmit()) return;
+
+            setSavingState(true);
+            try {
+                await fetchPostUpdateContractStudent();
+                await fetchPostUploadFiles();
+
+                window.DocumentsTab?.cleanupUploadPanelsAfterSave?.();
+
+                showToast('Сохранено', 'success');
+                await window.DocumentsTab?.refreshStudentDocumentsAndApplication?.();
+            } catch (e) {
+                console.error(e);
+                showToast('Ошибка сохранения', 'error');
+            } finally {
+                setSavingState(false);
+            }
+        }
+
+        /* ===== Правая колонка — таблица договоров и выбор ===== */
+        let selectedRow = null;
+        let isSaving = false;
+        function updateSubmitButtonState() {
+            const btn = document.getElementById('submitButton');
+            if (!btn) return;
+            btn.disabled = (selectedRow === null) || isSaving;
+        }
+
+        function setSavingState(active) {
+            isSaving = active;
+            const btn = document.getElementById('submitButton');
+            if (btn) {
+                if (active) {
+                    btn.dataset.originalContent = btn.dataset.originalContent || btn.innerHTML;
+                    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Сохранение...';
+                } else if (btn.dataset.originalContent) {
+                    btn.innerHTML = btn.dataset.originalContent;
+                }
+            }
+            updateSubmitButtonState();
+        }
+
+        function renderStudentContracts(student) {
+            const tableBody = document.getElementById('student_contracts_table_body');
+            tableBody.innerHTML = '';
+            document.getElementById('impersonateLogin').value = student.login;
+
+            (student.contractStudents || []).forEach(contractStudents => {
+                const row = document.createElement('tr');
+
+                const contractCell = document.createElement('td');
+                const a = document.createElement('a');
+                a.href = `contract_info?id=${contractStudents.contract.id}`;
+                a.className = 'd-block w-100 text-decoration-none';
+                const typeLabel = (typeof contractStudents.contract.type === 'object')
+                    ? (contractStudents.contract.type.code || contractStudents.contract.type.displayName || '')
+                    : (contractStudents.contract.type || '');
+                a.textContent = (typeLabel && contractStudents.contract.number) ? `${typeLabel}-${contractStudents.contract.number}` : 'Нет данных';
+                contractCell.appendChild(a);
+                row.appendChild(contractCell);
+
+                const status1 = document.createElement('td');
+                status1.textContent = contractStudents.contract.status?.displayName || 'Нет данных';
+                row.appendChild(status1);
+
+                const status2 = document.createElement('td');
+                status2.textContent = contractStudents.status?.displayName || 'Нет данных';
+                row.appendChild(status2);
+
+                const courseCell = document.createElement('td');
+                courseCell.textContent = contractStudents.contract.course?.courseName || 'Нет данных';
+                row.appendChild(courseCell);
+
+                row.dataset.studentId  = student.id;
+                row.dataset.contractId = contractStudents.contract.id;
+
+                row.addEventListener('click', async () => {
+                    if (selectedRow) selectedRow.classList.remove('table-active');
+                    row.classList.add('table-active');
+                    selectedRow = row;
+                    updateSubmitButtonState();
+
+                    document.getElementById('studentId_form').value = row.dataset.studentId;
+                    document.getElementById('contractId_StudentForm').value = row.dataset.contractId;
+
+                    const cs = await fetchGetContractStudent(row.dataset.studentId, row.dataset.contractId);
+                    document.getElementById('contractStudentId_form').value = cs.id || '';
+
+                    // Сообщаем фрагментам о загрузке данных договора/студента
+                    document.dispatchEvent(new CustomEvent('contractStudent:loaded', {
+                        detail: { student, contractStudent: cs }
+                    }));
+                });
+
+                tableBody.appendChild(row);
+            });
+        }
+
+        /* ===== Инициализация ===== */
+        document.addEventListener('DOMContentLoaded', async () => {
+            document.getElementById('submitButton').addEventListener('click', submitAll);
+
+            // Автовыбор студента и первоначальная загрузка
+            const id = getStudentIdFromUrl(window.location.href);
+            const data = await getStudentInfoFromServer(id);
+            renderStudentContracts(data);
+
+            // Автовыбор строки по параметру selectedContractId
+            const targetContractId = getQueryParam('selectedContractId');
+            if (targetContractId) {
+                const row = document.querySelector(`tr[data-contract-id="${CSS?.escape ? CSS.escape(String(targetContractId)) : String(targetContractId)}"]`);
+                if (row) { row.scrollIntoView({ block: 'center' }); row.click(); }
+            }
+
+            initTooltips();
+            updateSubmitButtonState();
+        });
+    })();
+</script>
+</body>
+</html>

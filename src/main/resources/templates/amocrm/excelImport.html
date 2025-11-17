@@ -1,0 +1,636 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="_csrf"          th:content="${_csrf.token}"/>
+    <meta name="_csrf_header"   th:content="${_csrf.headerName}"/>
+    <meta name="_csrf_parameter" th:content="${_csrf.parameterName}"/>
+    <title>Импорт из Excel в amoCRM</title>
+
+    <!-- Bootstrap CSS + Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+
+    <style>
+        :root { --radius: 14px; --page-bg: #f6f8fb; }
+        body { min-height: 100vh; display: flex; flex-direction: column; background: var(--page-bg); }
+        main { flex: 1; }
+
+        /* Левое меню — в стиле предыдущей страницы */
+        .sidebar-card {
+            background: #fff;
+            border: 1px solid var(--bs-border-color);
+            border-radius: var(--radius);
+            padding: .75rem;
+            position: sticky;
+            top: 1rem;
+        }
+        .sidebar-card .nav-link { border-radius: .625rem; font-weight: 500; }
+        .sidebar-card .nav-link.active { background: rgba(var(--bs-primary-rgb), .12); color: var(--bs-primary); }
+
+        /* Заголовок страницы */
+        .page-title { margin-bottom: .25rem; font-weight: 600; }
+        .page-sub { color: var(--bs-secondary-color); }
+
+        /* Унифицированный вид карточек */
+        .card { border: 1px solid var(--bs-border-color); border-radius: var(--radius); box-shadow: none !important; }
+        .card > .card-body { padding: 1rem; }
+        @media (min-width: 992px) { .card > .card-body { padding: 1.25rem; } }
+
+        /* Скелетон и шаги — без изменений по логике */
+        .spinner-border-sm { width: 1rem; height: 1rem; }
+        .skeleton { border-radius: .375rem; background: linear-gradient(90deg, #eee 25%, #f5f5f5 37%, #eee 63%); background-size: 400% 100%; animation: shimmer 1.4s ease infinite; min-height: 2.25rem; }
+        @keyframes shimmer { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
+        .step { display:flex; align-items:center; gap:.5rem; margin-bottom: .75rem; }
+        .step .badge { width: 2rem; height: 2rem; display:flex; align-items:center; justify-content:center; }
+
+        /* Тихий футер */
+        footer { background: #fff; border-top: 1px solid var(--bs-border-color); }
+    </style>
+</head>
+<body class="d-flex flex-column">
+<div class="container-fluid py-3">
+    <div class="row g-3">
+        <!-- Сайдбар -->
+        <div class="col-12 col-lg-2">
+            <div class="sidebar-card">
+                <nav class="nav flex-column nav-pills gap-2" role="tablist" aria-orientation="vertical">
+                    <a class="nav-link" href="/reestr">Реестр</a>
+                    <a class="nav-link active" href="/amocrm">amoCRM</a>
+                </nav>
+            </div>
+        </div>
+
+        <!-- Контент -->
+        <div class="col-12 col-lg-10">
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                <div>
+                    <h1 class="h4 page-title mb-0"><i class="bi bi-box-arrow-in-right me-2"></i>Импорт в amoCRM</h1>
+                    <div class="page-sub">импорт из Excel (.xlsx)</div>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <span id="auth-state" class="badge bg-light text-primary border d-none"><i class="bi bi-check2-circle me-1"></i>Авторизовано</span>
+                    <button class="btn btn-outline-primary" id="btn-oauth">
+                        <i class="bi bi-person-circle me-1"></i> Войти через OAuth
+                    </button>
+                </div>
+            </div>
+
+            <main class="my-3">
+                <!-- Toasts (как было) -->
+                <div class="position-fixed top-0 end-0 p-3" style="z-index: 1050;">
+                    <div id="toast-container"></div>
+                </div>
+
+                <!-- Шаги -->
+                <div class="card mb-3">
+                    <div class="card-body">
+                        <div class="row row-cols-1 row-cols-md-3 g-3">
+                            <div class="col">
+                                <div class="step">
+                                    <span class="badge bg-primary">1</span>
+                                    <div>
+                                        <div class="fw-semibold">Выбор воронки</div>
+                                        <small class="text-muted">После входа через OAuth</small>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col">
+                                <div class="step">
+                                    <span class="badge bg-primary">2</span>
+                                    <div>
+                                        <div class="fw-semibold">Загрузка файла</div>
+                                        <small class="text-muted">.xlsx, первая строка — заголовки</small>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col">
+                                <div class="step">
+                                    <span class="badge bg-primary">3</span>
+                                    <div>
+                                        <div class="fw-semibold">Выбор полей и импорт</div>
+                                        <small class="text-muted">Сделки и Контакты отдельно</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Шаг 1: выбор воронки и ответственного -->
+                <div class="card mb-3" id="pipeline-card" style="display:none;">
+                    <div class="card-body" id="pipeline-content">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h5 class="card-title mb-0">Шаг 1: Выбор воронки и ответственного</h5>
+                        </div>
+
+                        <div id="pipeline-skeleton" class="d-none">
+                            <div class="placeholder-glow">
+                                <span class="placeholder col-12 mb-2"></span>
+                                <span class="placeholder col-8"></span>
+                            </div>
+                        </div>
+
+                        <div class="row g-4">
+                            <!-- Левая колонка: воронки -->
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="pipeline-primary" class="form-label">Основная воронка</label>
+                                    <select id="pipeline-primary" class="form-select"></select>
+                                    <div class="form-text">Все остальные воронки будут переданы как дополнительные автоматически.</div>
+                                </div>
+                            </div>
+
+                            <!-- Правая колонка: ответственный и превью -->
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="responsible-user" class="form-label">Ответственный</label>
+                                    <select id="responsible-user" class="form-select">
+                                        <option value="">— выберите ответственного —</option>
+                                    </select>
+                                    <div class="form-text">Пользователь, на которого будут назначаться создаваемые сделки.</div>
+                                </div>
+
+                                <div class="alert alert-secondary" id="pipelines-picked" role="alert" style="display:none;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Шаг 2: Загрузка файла -->
+                <div class="card mb-3">
+                    <div class="card-body">
+                        <h5 class="card-title text-center mb-3">Шаг 2: Загрузите файл</h5>
+                        <form id="upload-form" class="row g-2 align-items-center" novalidate>
+                            <div class="col-sm-9">
+                                <div class="input-group">
+                                    <input id="file" type="file" name="file" accept=".xlsx" class="form-control" required aria-label="Выберите Excel файл для загрузки">
+                                    <button class="btn btn-outline-secondary" type="button" id="clear-file" title="Очистить"><i class="bi bi-x-circle"></i></button>
+                                </div>
+                            </div>
+                            <div class="col-sm-3 d-grid">
+                                <button id="upload-btn" type="submit" class="btn btn-primary" disabled>
+                                    <span id="upload-spinner" class="spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
+                                    Загрузить
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Шаг 3: Выбор полей -->
+                <div id="col-selection" class="card mb-3" style="display:none;">
+                    <div class="card-body">
+                        <h5 class="card-title text-center mb-3">Шаг 3: Выберите поля для импорта</h5>
+
+                        <div class="btn-group d-flex mb-3" role="group" aria-label="Выбор типа полей">
+                            <button type="button" data-target="deal" class="btn btn-outline-secondary active w-50 toggle-type">
+                                Сделки <span class="badge bg-secondary ms-1" id="count-deal">0</span>
+                            </button>
+                            <button type="button" data-target="contact" class="btn btn-outline-secondary w-50 toggle-type">
+                                Контакты <span class="badge bg-secondary ms-1" id="count-contact">0</span>
+                            </button>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-sm-8 col-md-6 mx-auto">
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-search"></i></span>
+                                    <input type="search" id="field-search" class="form-control" placeholder="Фильтр по названию поля...">
+                                </div>
+                            </div>
+                        </div>
+
+                        <form id="import-form">
+                            <div id="checkboxes-deal" class="row row-cols-1 row-cols-sm-2 row-cols-md-3 g-2 mb-3"></div>
+                            <div id="checkboxes-contact" class="row row-cols-1 row-cols-sm-2 row-cols-md-3 g-2 mb-3 d-none"></div>
+
+                            <div class="d-flex justify-content-center gap-2 align-items-center">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="extra-option" name="extra-option">
+                                    <label class="form-check-label" for="extra-option">Доп. опция</label>
+                                </div>
+                                <button type="button" class="btn btn-outline-secondary" id="select-all"><i class="bi bi-check2-square"></i> Выбрать все</button>
+                                <button type="button" class="btn btn-outline-secondary" id="select-none"><i class="bi bi-square"></i> Снять все</button>
+                                <button type="submit" class="btn btn-success">
+                                    <span id="import-spinner" class="spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
+                                    <i class="bi bi-download"></i> Импортировать
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Тест API -->
+                <div class="card mb-3">
+                    <div class="card-body">
+                        <h5 class="card-title text-center mb-3">Тест API amoCRM</h5>
+                        <pre id="api-output" class="bg-dark text-white p-3 rounded overflow-auto" style="min-height:12rem;"></pre>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+</div>
+
+<footer class="text-center py-3 mt-auto">
+    <small class="text-muted">© 2025</small>
+</footer>
+
+<!-- Только Bootstrap JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+    // ==== CSRF bootstrap (добавляет заголовок в любой same-origin fetch POST/PUT/PATCH/DELETE) ====
+    (function () {
+        const token  = document.querySelector('meta[name="_csrf"]')?.content || '';
+        const header = document.querySelector('meta[name="_csrf_header"]')?.content || 'X-CSRF-TOKEN';
+        const param  = document.querySelector('meta[name="_csrf_parameter"]')?.content || '_csrf';
+
+        if (!token) return; // если на странице нет токена — ничего не делаем
+
+        const origFetch = window.fetch;
+        const sameOrigin = (url) => {
+            try { return new URL(url, window.location.origin).origin === window.location.origin; }
+            catch { return true; } // относительные пути считаем same-origin
+        };
+
+        // Патчим fetch
+        window.fetch = function (input, init) {
+            init = init || {};
+            const method = (init.method || 'GET').toUpperCase();
+            const url = (typeof input === 'string') ? input : (input?.url || '');
+
+            if (['POST','PUT','PATCH','DELETE'].includes(method) && sameOrigin(url)) {
+                // гарантируем объект Headers
+                const headers = new Headers(init.headers || {});
+                if (!headers.has(header)) headers.set(header, token);
+                init.headers = headers;
+            }
+            return origFetch(input, init);
+        };
+
+        // На случай "обычных" HTML-форм (не через fetch): подмешиваем hidden поле _csrf
+        document.addEventListener('submit', function (e) {
+            const f = e.target;
+            if (!(f instanceof HTMLFormElement)) return;
+            const method = (f.method || 'GET').toUpperCase();
+            if (method === 'GET') return;
+            // только same-origin
+            const action = f.getAttribute('action') || window.location.href;
+            if (!sameOrigin(action)) return;
+
+            if (!f.querySelector(`input[name="${param}"]`)) {
+                const hidden = document.createElement('input');
+                hidden.type = 'hidden';
+                hidden.name = param;
+                hidden.value = token;
+                f.appendChild(hidden);
+            }
+        }, true);
+    })();
+    /* ===== UI helpers ===== */
+    function showToast(message, type = 'info') {
+        const id = 'toast-' + Date.now();
+        const html = `
+      <div id="${id}" class="toast align-items-center text-bg-${type} border-0 mb-2" role="alert" aria-live="assertive" aria-atomic="true">
+        <div class="d-flex">
+          <div class="toast-body">${message}</div>
+          <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Закрыть"></button>
+        </div>
+      </div>`;
+        const container = document.getElementById('toast-container');
+        container.insertAdjacentHTML('beforeend', html);
+        const el = document.getElementById(id);
+        new bootstrap.Toast(el, { delay: 5000 }).show();
+    }
+
+    async function apiFetch(url, options = {}) {
+        const res = await fetch(url, options);
+        if (!res.ok) {
+            let detail = '';
+            try { detail = await res.text(); } catch {}
+            throw new Error(`HTTP ${res.status}${detail ? `: ${detail}` : ''}`);
+        }
+        const contentType = res.headers.get('content-type') || '';
+        if (contentType.includes('application/json')) return res.json();
+        return res.text();
+    }
+
+    function debounce(fn, wait = 250) {
+        let t; return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), wait); };
+    }
+
+    function logToOutput(text) {
+        const el = document.getElementById('api-output');
+        el.textContent = typeof text === 'string' ? text : JSON.stringify(text, null, 2);
+    }
+
+    function updateCounters() {
+        const dealCount = document.querySelectorAll('#checkboxes-deal input[type=checkbox]:checked').length;
+        const contactCount = document.querySelectorAll('#checkboxes-contact input[type=checkbox]:checked').length;
+        document.getElementById('count-deal').textContent = dealCount;
+        document.getElementById('count-contact').textContent = contactCount;
+    }
+
+    /* ===== OAuth ===== */
+    document.getElementById('btn-oauth').onclick = () => {
+        sessionStorage.setItem('oauth_flow', '1');
+        window.location.href = '/oauth/login';
+    };
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        const fileInput = document.getElementById('file');
+        const uploadBtn = document.getElementById('upload-btn');
+
+        fileInput.addEventListener('change', () => {
+            uploadBtn.disabled = !fileInput.files.length;
+            const help = document.getElementById('file-help');
+            if (help) help.textContent = fileInput.files[0]
+                ? `Выбран файл: ${fileInput.files[0].name}`
+                : 'Допустим только .xlsx';
+        });
+
+        document.getElementById('clear-file').addEventListener('click', () => {
+            fileInput.value = '';
+            uploadBtn.disabled = true;
+            const help = document.getElementById('file-help');
+            if (help) help.textContent = 'Допустим только .xlsx';
+        });
+
+        if (sessionStorage.getItem('oauth_flow') === '1') {
+            sessionStorage.removeItem('oauth_flow');
+            await loadPipelines();
+        }
+    });
+
+    /* ===== Данные, загружаемые с бэка ===== */
+    let ALL_PIPELINES = []; // [{id,name,stages:[...]}]
+    let ALL_USERS = [];     // [{id,name}]
+
+    async function loadPipelines() {
+        const card = document.getElementById('pipeline-card');
+        const skel = document.getElementById('pipeline-skeleton');
+        const content = document.getElementById('pipeline-content');
+        const authBadge = document.getElementById('auth-state');
+
+        card.style.display = 'block';
+        skel.classList.remove('d-none');
+        content.classList.add('d-none');
+
+        try {
+            const data = await apiFetch('/api/amo/pipelines');
+            logToOutput(data);
+            ALL_PIPELINES = Array.isArray(data) ? data : [];
+
+            const primary = document.getElementById('pipeline-primary');
+            primary.innerHTML = '<option value="">— выберите основную воронку —</option>';
+            ALL_PIPELINES.forEach(p => {
+                const opt = document.createElement('option');
+                opt.value = String(p.id);
+                opt.textContent = p.name;
+                if (Array.isArray(p.stages) && p.stages.length) {
+                    opt.dataset.firstStatus = p.stages[0].id;
+                }
+                primary.appendChild(opt);
+            });
+
+            primary.onchange = showPickedPreview;
+
+            authBadge.classList.remove('d-none');
+            skel.classList.add('d-none');
+            content.classList.remove('d-none');
+
+            await loadUsers();
+        } catch (err) {
+            skel.classList.add('d-none');
+            showToast(`Не удалось получить воронки: ${err.message}`, 'danger');
+        }
+    }
+
+    async function loadUsers() {
+        const sel = document.getElementById('responsible-user');
+        sel.innerHTML = '<option value="">— выберите ответственного —</option>';
+        try {
+            const users = await apiFetch('/api/amo/users'); // должен отдавать [{id,name}]
+            ALL_USERS = Array.isArray(users) ? users : [];
+            ALL_USERS.forEach(u => {
+                const opt = document.createElement('option');
+                opt.value = String(u.id);
+                opt.textContent = u.name || (`ID ${u.id}`);
+                sel.appendChild(opt);
+            });
+            sel.addEventListener('change', showPickedPreview);
+        } catch (err) {
+            showToast(`Не удалось получить пользователей: ${err.message}`, 'danger');
+        }
+    }
+
+    /* ===== Логика выбора воронок ===== */
+    function getSelectedPipelines() {
+        const primaryRaw = document.getElementById('pipeline-primary').value;
+        const primaryId = primaryRaw ? Number(primaryRaw) : null;
+        // если основная не выбрана — дополнительных нет
+        const secondaryIds = primaryId
+            ? ALL_PIPELINES.filter(p => p.id !== primaryId).map(p => p.id)
+            : [];
+        return { primary_id: primaryId, secondary_ids: secondaryIds };
+    }
+
+    function getResponsibleUserId() {
+        const el = document.getElementById('responsible-user');
+        if (!el) return null;
+        const v = el.value?.trim();
+        if (!v) return null;
+        const n = Number(v);
+        return Number.isFinite(n) ? n : null;
+    }
+
+    function showPickedPreview() {
+        const box = document.getElementById('pipelines-picked');
+        const { primary_id, secondary_ids } = getSelectedPipelines();
+        const respId = getResponsibleUserId();
+
+        if (!primary_id && secondary_ids.length === 0 && !respId) {
+            box.style.display = 'none';
+            box.textContent = '';
+            return;
+        }
+
+        const pipeName = id => {
+            const p = ALL_PIPELINES.find(x => x.id === id);
+            return p ? p.name : id;
+        };
+        const userName = id => {
+            const u = ALL_USERS.find(x => x.id === id);
+            return u ? u.name : id;
+        };
+
+        const primaryName = primary_id ? pipeName(primary_id) : '—';
+        const secondaryNames = secondary_ids.map(pipeName).join(', ') || '—';
+        const respName = respId ? userName(respId) : '—';
+
+        box.innerHTML =
+            `<b>Основная:</b> ${primaryName}<br>` +
+            `<b>Дополнительные (авто):</b> ${secondaryNames}<br>` +
+            `<b>Ответственный:</b> ${respName}`;
+        box.style.display = 'block';
+    }
+
+    /* ===== Загрузка файла и чекбоксы ===== */
+    const uploadForm = document.getElementById('upload-form');
+    const uploadBtn = document.getElementById('upload-btn');
+    const uploadSpinner = document.getElementById('upload-spinner');
+
+    uploadForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!document.getElementById('file').files.length) {
+            showToast('Сначала выберите файл .xlsx', 'warning');
+            return;
+        }
+        uploadBtn.disabled = true;
+        uploadSpinner.classList.remove('d-none');
+        try {
+            const fd = new FormData(uploadForm);
+            const cols = await apiFetch('/api/upload', { method: 'POST', body: fd });
+            buildFieldCheckboxes(cols);
+            const block = document.getElementById('col-selection');
+            block.style.display = 'block';
+            block.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            showToast('Файл загружен. Выберите поля для импорта.', 'success');
+        } catch (err) {
+            showToast(`Ошибка загрузки файла: ${err.message}`, 'danger');
+        } finally {
+            uploadSpinner.classList.add('d-none');
+            uploadBtn.disabled = false;
+        }
+    });
+
+    function buildFieldCheckboxes(cols) {
+        const dealContainer = document.getElementById('checkboxes-deal');
+        const contactContainer = document.getElementById('checkboxes-contact');
+        dealContainer.innerHTML = '';
+        contactContainer.innerHTML = '';
+
+        const defaults = ['Имя', 'Фамилия', 'Отчество'];
+
+        const checkboxTpl = (id, name, label, checked) => `
+      <div class="col">
+        <div class="form-check">
+          <input class="form-check-input field-checkbox" type="checkbox" name="${name}" value="${label}" id="${id}" ${checked ? 'checked' : ''}>
+          <label class="form-check-label" for="${id}">${label}</label>
+        </div>
+      </div>`;
+
+        (cols || []).forEach(c => {
+            const safeId = c.replace(/\s+/g, '_');
+            const checked = defaults.includes(c);
+            dealContainer.insertAdjacentHTML('beforeend', checkboxTpl('deal_' + safeId, 'col-deal', c, checked));
+            contactContainer.insertAdjacentHTML('beforeend', checkboxTpl('contact_' + safeId, 'col-contact', c, checked));
+        });
+
+        updateCounters();
+        dealContainer.addEventListener('change', (e) => { if (e.target.matches('.field-checkbox')) updateCounters(); });
+        contactContainer.addEventListener('change', (e) => { if (e.target.matches('.field-checkbox')) updateCounters(); });
+    }
+
+    document.querySelectorAll('.toggle-type').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.toggle-type').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            const target = btn.dataset.target;
+            document.getElementById('checkboxes-deal').classList.toggle('d-none', target !== 'deal');
+            document.getElementById('checkboxes-contact').classList.toggle('d-none', target !== 'contact');
+            document.getElementById('field-search').dispatchEvent(new Event('input'));
+        });
+    });
+
+    document.getElementById('select-all').addEventListener('click', () => toggleAll(true));
+    document.getElementById('select-none').addEventListener('click', () => toggleAll(false));
+
+    function toggleAll(checked) {
+        const isDealActive = document.querySelector('.toggle-type.active').dataset.target === 'deal';
+        const container = document.getElementById(isDealActive ? 'checkboxes-deal' : 'checkboxes-contact');
+        container.querySelectorAll('input[type=checkbox]').forEach(cb => cb.checked = checked);
+        updateCounters();
+    }
+
+    const applySearch = () => {
+        const q = document.getElementById('field-search').value.trim().toLowerCase();
+        const isDealActive = document.querySelector('.toggle-type.active').dataset.target === 'deal';
+        const containerId = isDealActive ? 'checkboxes-deal' : 'checkboxes-contact';
+        const container = document.getElementById(containerId);
+        container.querySelectorAll('.form-check').forEach(block => {
+            const label = block.querySelector('label')?.textContent?.toLowerCase() || '';
+            block.parentElement.classList.toggle('d-none', q && !label.includes(q));
+        });
+    };
+    document.getElementById('field-search').addEventListener('input', debounce(applySearch, 150));
+
+    /* ===== Импорт ===== */
+    document.getElementById('import-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        const out = document.getElementById('api-output');
+        out.textContent = '⏳ Запуск импорта...\n';
+
+        const sseId = (crypto.randomUUID && crypto.randomUUID()) ||
+            (Date.now() + '-' + Math.random().toString(16).slice(2));
+
+        const es = new EventSource(`/api/import/stream?sseId=${encodeURIComponent(sseId)}`);
+        const append = (line) => {
+            out.textContent += (out.textContent ? '\n' : '') + line;
+            out.scrollTop = out.scrollHeight;
+        };
+        es.addEventListener('log', (evt) => append(evt.data));
+        es.onerror = () => es.close();
+
+        const formData = new FormData();
+        formData.append('file', document.getElementById('file').files[0]);
+
+        const { primary_id, secondary_ids } = getSelectedPipelines();
+        formData.append('primary_id', primary_id ?? '');
+        // Spring Boot нормально биндингует CSV в List<Long>
+        formData.append('secondary_ids', (secondary_ids || []).join(','));
+
+        const selectedDeal = Array.from(document.querySelectorAll('input[name=col-deal]:checked')).map(cb => cb.value);
+        const selectedContact = Array.from(document.querySelectorAll('input[name=col-contact]:checked')).map(cb => cb.value);
+        formData.append('leadColumns', JSON.stringify(selectedDeal));
+        formData.append('contactColumns', JSON.stringify(selectedContact));
+        formData.append('sseId', sseId);
+
+        const primarySelect = document.getElementById('pipeline-primary');
+        const firstStatusId = primarySelect.selectedOptions[0]?.dataset?.firstStatus;
+        if (firstStatusId) {
+            formData.append('primary_status_id', firstStatusId);
+        }
+
+        const extraChecked = document.getElementById('extra-option').checked;
+        formData.append('extra_option', extraChecked ? 'true' : 'false');
+
+        const responsibleId = getResponsibleUserId();
+        if (Number.isFinite(responsibleId)) {
+            formData.append('responsible_user_id', String(responsibleId));
+        }
+
+        const importBtn = e.submitter || e.target.querySelector('button[type=submit]');
+        const importSpinner = document.getElementById('import-spinner');
+        importBtn.disabled = true;
+        importSpinner.classList.remove('d-none');
+
+        try {
+            const res = await fetch('/api/import', { method: 'POST', body: formData });
+            const text = await (res.headers.get('content-type')?.includes('application/json') ? res.json() : res.text());
+            append(typeof text === 'string' ? text : JSON.stringify(text, null, 2));
+        } catch (err) {
+            append('❌ Ошибка импорта: ' + err.message);
+        } finally {
+            importSpinner.classList.add('d-none');
+            importBtn.disabled = false;
+            setTimeout(() => es.close(), 2000);
+        }
+    });
+</script>
+</body>
+</html>

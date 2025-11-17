@@ -1,0 +1,1243 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta th:name="csrf-token" th:content="${_csrf.token}"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <!-- Bootstrap 5 + Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+
+    <!-- Suggestions + Flatpickr -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/suggestions-jquery@20.3.0/dist/css/suggestions.min.css"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+
+    <title>Добавить договор</title>
+
+    <style>
+        :root { --radius: 14px; --page-bg: #f6f8fb; }
+        body { background: var(--page-bg); }
+        .page-title { margin-bottom: .25rem; font-weight: 600; }
+        .page-sub { color: var(--bs-secondary-color); }
+        .tab-surface {
+            background: #fff; border: 1px solid var(--bs-border-color);
+            border-radius: var(--radius); padding: 1rem;
+        }
+        @media (min-width: 992px) { .tab-surface { padding: 1.25rem; } }
+        .fs-8 { font-size: .95rem; }
+        .section-title { margin: 0 0 .75rem; font-weight: 600; color: var(--bs-primary); }
+        #student_table th, #student_table td { vertical-align: middle; }
+        #student_table thead th { text-align: center; }
+        #toast-container{ position: fixed; bottom: 1rem; right: 1rem; display:flex; flex-direction:column-reverse; gap:.5rem; z-index:1060; pointer-events:none;}
+        .toast{ min-width:200px; opacity:1; transition:.5s; pointer-events:auto;}
+        .toast.hide{ opacity:0; transform: translateX(100%); }
+    </style>
+</head>
+<body>
+<div class="container py-4 fs-8">
+
+    <!-- Заголовок -->
+    <div class="mb-3">
+        <div class="d-flex align-items-center gap-2">
+            <a href="/reestr" class="text-decoration-none" aria-label="На главную">
+                <i class="bi bi-house-door-fill text-primary" style="font-size:1.2rem;"></i>
+            </a>
+            <h1 class="h4 page-title mb-0">Добавить договор</h1>
+        </div>
+        <div class="page-sub">создание договора</div>
+    </div>
+
+    <!-- Форма -->
+    <div class="tab-surface">
+        <!-- Переключатель типа -->
+        <div class="mb-3">
+            <div class="form-check form-check-inline">
+                <input class="form-check-input" type="radio" name="contractType" id="fizRadio" checked>
+                <label class="form-check-label" for="fizRadio">Физическое лицо</label>
+            </div>
+            <div class="form-check form-check-inline">
+                <input class="form-check-input" type="radio" name="contractType" id="urRadio">
+                <label class="form-check-label" for="urRadio">Юридическое лицо</label>
+            </div>
+        </div>
+
+        <form id="ur_contract_form" class="mb-2">
+            <h3 class="section-title">Параметры договора</h3>
+
+            <!-- Параметры (ровная сетка) -->
+            <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3 mb-3">
+                <div class="col">
+                    <label for="manager_input" class="form-label">Менеджер</label>
+                    <select class="form-select form-select-sm" id="manager_input"></select>
+                </div>
+                <div class="col">
+                    <label for="course_input" class="form-label">Курс</label>
+                    <select class="form-select form-select-sm" id="course_input"></select>
+                </div>
+                <div class="col">
+                    <label for="contract_type" class="form-label">Тип договора</label>
+                    <select class="form-select form-select-sm" id="contract_type">
+                        <option value="UI">ЮИ</option>
+                        <option value="LD">ЛД</option>
+                    </select>
+                </div>
+                <div class="col">
+                    <label for="start_date_of_training_input" class="form-label">Дата начала обучения</label>
+                    <input type="text" class="form-control form-control-sm" id="start_date_of_training_input" placeholder="Выберите дату">
+                </div>
+                <div class="col">
+                    <label for="contract_payment_status" class="form-label">Оплата</label>
+                    <select class="form-select form-select-sm" id="contract_payment_status">
+                        <option value="NONE">Не выбран</option>
+                        <option value="FULL_PREPAYMENT">100% предоплата</option>
+                        <option value="PARTIAL_30_70">30%/70%</option>
+                        <option value="PARTIAL_50_50">50%/50%</option>
+                        <option value="FULL_POSTPAYMENT">100% постоплата</option>
+                    </select>
+                </div>
+
+                <!-- Новое поле: Цена за одного слушателя -->
+                <div class="col">
+                    <label for="price_per_student_input" class="form-label">Цена за одного слушателя</label>
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text">₽</span>
+                        <input type="number" class="form-control" id="price_per_student_input" min="0" step="0.01" placeholder="например 10000.00">
+                    </div>
+                    <div class="form-text">Подставится цена курса, можно изменить</div>
+                </div>
+
+                <div class="col">
+                    <label for="contract_date_input" class="form-label">Дата договора</label>
+                    <input type="text" class="form-control form-control-sm" id="contract_date_input" placeholder="Выберите дату">
+                </div>
+                <div class="col">
+                    <label for="contract_number_input" class="form-label">Номер договора (необязательное)</label>
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text"><i class="bi bi-hash"></i></span>
+                        <input type="text" class="form-control" id="contract_number_input" inputmode="numeric" pattern="\d*" placeholder="например 12345">
+                    </div>
+                    <div class="form-text">Оставьте пустым для автогенерации</div>
+                </div>
+            </div>
+
+            <!-- Организация (для ЮЛ) -->
+            <h3 class="section-title d-none" id="org_section_title">Организация</h3>
+            <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3 mb-4 d-none" id="ur_organization_fields">
+                <div class="col">
+                    <label for="organization_inn_input" class="form-label">ИНН организации</label>
+                    <input type="text" class="form-control form-control-sm" id="organization_inn_input" placeholder="10 цифр">
+                </div>
+                <div class="col">
+                    <label for="organization_name_input" class="form-label">Название организации</label>
+                    <input type="text" class="form-control form-control-sm" id="organization_name_input" placeholder="ООО «Пример»" readonly>
+                </div>
+                <div class="col">
+                    <label for="organization_address_input" class="form-label">Адрес организации</label>
+                    <input type="text" class="form-control form-control-sm" id="organization_address_input" placeholder="Город, улица, дом" readonly>
+                </div>
+            </div>
+
+            <!-- ЛПР -->
+            <h3 class="section-title d-none" id="lpr_section_title">Лицо, принимающее решения</h3>
+            <div class="form-check mb-3">
+                <input class="form-check-input" type="checkbox" id="LPR">
+                <label class="form-check-label" for="LPR">Есть лицо, принимающее решения</label>
+            </div>
+            <div class="row row-cols-1 row-cols-md-2 g-3 mb-4" id="LPR_input" style="display:none;">
+                <div class="col">
+                    <label for="LPR_name" class="form-label">Имя ЛПР</label>
+                    <input type="text" class="form-control form-control-sm" id="LPR_name" placeholder="Иванов">
+                </div>
+                <div class="col">
+                    <label for="LPR_phone" class="form-label">Телефон ЛПР</label>
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text"><i class="bi bi-telephone"></i></span>
+                        <input type="text" class="form-control" id="LPR_phone" placeholder="+7 (900) 000-00-00">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Данные студента -->
+            <h3 class="section-title">Студент</h3>
+            <div class="row row-cols-1 row-cols-md-3 g-3 mb-3">
+                <div class="col">
+                    <label for="student_last_name_input" class="form-label">Фамилия</label>
+                    <input type="text" class="form-control form-control-sm" id="student_last_name_input" placeholder="Иванов">
+                </div>
+                <div class="col">
+                    <label for="student_first_name_input" class="form-label">Имя</label>
+                    <input type="text" class="form-control form-control-sm" id="student_first_name_input" placeholder="Иван">
+                </div>
+                <div class="col">
+                    <label for="student_patronymic_input" class="form-label">Отчество</label>
+                    <input type="text" class="form-control form-control-sm" id="student_patronymic_input" placeholder="Иванович">
+                </div>
+            </div>
+
+            <div class="row row-cols-1 row-cols-md-3 g-3 mb-3">
+                <div class="col">
+                    <label for="student_phone_input" class="form-label">Телефон</label>
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text"><i class="bi bi-phone"></i></span>
+                        <input type="text" class="form-control" id="student_phone_input" placeholder="+7 (XXX) XXX-XX-XX">
+                    </div>
+                </div>
+                <div class="col">
+                    <label for="student_email_input" class="form-label">Email</label>
+                    <input type="email" class="form-control form-control-sm" id="student_email_input" placeholder="example@mail.com">
+                </div>
+                <div class="col">
+                    <label for="student_address_input" class="form-label">Адрес</label>
+                    <input type="text" class="form-control form-control-sm" id="student_address_input">
+                </div>
+            </div>
+
+            <div class="row row-cols-1 row-cols-md-3 g-3 mb-3">
+                <div class="col">
+                    <label for="student_date_of_birth_input" class="form-label">Дата рождения</label>
+                    <input type="date" class="form-control form-control-sm" id="student_date_of_birth_input">
+                </div>
+                <div class="col">
+                    <label for="student_snils_input" class="form-label">СНИЛС</label>
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text"><i class="bi bi-card-list"></i></span>
+                        <input type="text" class="form-control" id="student_snils_input" maxlength="14" placeholder="XXX-XXX-XXX XX">
+                    </div>
+                    <small id="snils_error" class="form-text text-danger" style="display:none;">Неверный СНИЛС!</small>
+                </div>
+                <div class="col">
+                    <label for="student_education_input" class="form-label">Образование</label>
+                    <select class="form-select form-select-sm" id="student_education_input">
+                        <option value="NONE">Отсутствует</option>
+                        <option value="NO_EDUCATION_FOR_COURSE">Образование не предоставлено (для курсов ПО)</option>
+                        <option value="BASIC_GENERAL_CERTIFICATE">Аттестат об основном общем образовании</option>
+                        <option value="SECONDARY_COMPLETE_GENERAL_CERTIFICATE">Аттестат о среднем (полном) общем образовании</option>
+                        <option value="SECONDARY_EDUCATION_CERTIFICATE">Аттестат о среднем образовании</option>
+                        <option value="PROFESSIONAL_CERTIFICATE">Аттестат по профессии</option>
+                        <option value="INCOMPLETE_GENERAL_CERTIFICATE">Свидетельство о неполном общем образовании</option>
+                        <option value="SPO_CERTIFICATE">Справка о прохождении СПО</option>
+                        <option value="HIGHER_EDUCATION_CERTIFICATE">Справка оп прохождении ВО</option>
+                        <option value="PRIMARY_DIPLOMA">Диплом о начальном образовании</option>
+                        <option value="SECONDARY_SPECIAL_DIPLOMA">Диплом о средне – специальном образовании</option>
+                        <option value="HIGHER_EDUCATION_DIPLOMA">Диплом о высшем образовании</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Доп. поля для MIT_TRUD -->
+            <div id="contract_form_additional_fields"
+                 class="row row-cols-1 row-cols-md-3 g-3 mb-4"
+                 style="display:none;">
+                <div class="col">
+                    <label for="student_position_input" class="form-label">Должность</label>
+                    <input type="text" class="form-control form-control-sm" id="student_position_input">
+                </div>
+
+                <!-- НОВОЕ: ИНН организации (Минтруд) -->
+                <div class="col">
+                    <label for="student_organizationInn_input" class="form-label">ИНН организации (Минтруд)</label>
+                    <input type="text" class="form-control form-control-sm" id="student_organizationInn_input" placeholder="10 или 12 цифр">
+                    <div class="form-text">Для ФЛ: проверяем ИНН и подставляем наименование</div>
+                </div>
+
+                <div class="col">
+                    <label for="student_organizationName_input" class="form-label">Наименование организации (Минтруд)</label>
+                    <input type="text" class="form-control form-control-sm" id="student_organizationName_input">
+                </div>
+            </div>
+
+            <div class="d-flex justify-content-center mb-3">
+                <button type="button" id="add_student_to_contract_table" class="btn btn-success btn-sm d-none" onclick="addStudentToContractTable()">
+                    <i class="bi bi-person-plus me-1"></i> Добавить студента в таблицу
+                </button>
+            </div>
+
+            <!-- Таблица студентов -->
+            <div class="table-responsive mb-3">
+                <table class="table table-hover table-sm align-middle table-bordered mb-0 d-none" id="student_table">
+                    <thead class="table-light">
+                    <tr>
+                        <th>ФИО</th>
+                        <th>Дата рождения</th>
+                        <th>Телефон</th>
+                        <th>Email</th>
+                        <th>СНИЛС</th>
+                        <th>Адрес</th>
+                        <th>Образование</th>
+                        <th id="position_cell">Должность</th>
+                        <th id="organization_cell">Организация</th>
+                        <th>Удалить</th>
+                    </tr>
+                    </thead>
+                    <tbody id="student_table_body"></tbody>
+                </table>
+            </div>
+
+            <div class="d-grid d-sm-flex justify-content-sm-center">
+                <button type="submit" class="btn btn-primary btn-sm px-4">
+                    <i class="bi bi-send me-1"></i> Отправить
+                </button>
+            </div>
+        </form>
+
+        <!-- Toasts -->
+        <div id="toast-container"></div>
+    </div>
+</div>
+
+<!-- Модалка: найденный студент -->
+<div class="modal fade" id="studentFoundModal" tabindex="-1" aria-labelledby="studentFoundModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="studentFoundModalLabel">Найден студент по СНИЛС</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label">Фамилия</label>
+                        <input type="text" class="form-control form-control-sm" id="modal_student_last_name">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Имя</label>
+                        <input type="text" class="form-control form-control-sm" id="modal_student_first_name">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Отчество</label>
+                        <input type="text" class="form-control form-control-sm" id="modal_student_patronymic">
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label">Телефон</label>
+                        <input type="text" class="form-control form-control-sm" id="modal_student_phone" placeholder="+7 (900) 000-00-00">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Email</label>
+                        <input type="email" class="form-control form-control-sm" id="modal_student_email">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Дата рождения</label>
+                        <input type="date" class="form-control form-control-sm" id="modal_student_birthdate">
+                    </div>
+
+                    <div class="col-md-8">
+                        <label class="form-label">Адрес</label>
+                        <input type="text" class="form-control form-control-sm" id="modal_student_address">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Образование</label>
+                        <select class="form-select form-select-sm" id="modal_student_education">
+                            <option value="NONE">Отсутствует</option>
+                            <option value="NO_EDUCATION_FOR_COURSE">Образование не предоставлено (для курсов ПО)</option>
+                            <option value="BASIC_GENERAL_CERTIFICATE">Аттестат об основном общем образовании</option>
+                            <option value="SECONDARY_COMPLETE_GENERAL_CERTIFICATE">Аттестат о среднем (полном) общем образовании</option>
+                            <option value="SECONDARY_EDUCATION_CERTIFICATE">Аттестат о среднем образовании</option>
+                            <option value="PROFESSIONAL_CERTIFICATE">Аттестат по профессии</option>
+                            <option value="INCOMPLETE_GENERAL_CERTIFICATE">Свидетельство о неполном общем образовании</option>
+                            <option value="SPO_CERTIFICATE">Справка о прохождении СПО</option>
+                            <option value="HIGHER_EDUCATION_CERTIFICATE">Справка оп прохождении ВО</option>
+                            <option value="PRIMARY_DIPLOMA">Диплом о начальном образовании</option>
+                            <option value="SECONDARY_SPECIAL_DIPLOМА">Диплом о средне – специальном образовании</option>
+                            <option value="HIGHER_EDUCATION_DIPLOМА">Диплом о высшем образовании</option>
+                        </select>
+                    </div>
+
+                    <div class="col-12">
+                        <div class="form-text">СНИЛС: <span id="modal_student_snils" class="fw-semibold"></span></div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="student_modal_cancel" type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Отмена</button>
+                <button id="student_modal_apply" type="button" class="btn btn-primary btn-sm">Загрузить</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Scripts -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/suggestions-jquery@20.3.0/dist/js/jquery.suggestions.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/ru.js"></script>
+
+<script>
+    const csrfTokenFromMeta = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+
+    function syncMitTrudOrgFromYurSection() {
+        const innSrc  = document.getElementById('organization_inn_input')?.value || '';
+        const nameSrc = document.getElementById('organization_name_input')?.value || '';
+        const innDst  = document.getElementById('student_organizationInn_input');
+        const nameDst = document.getElementById('student_organizationName_input');
+        if (innDst)  innDst.value  = innSrc;
+        if (nameDst) nameDst.value = nameSrc;
+    }
+
+    // Включение/выключение полей Минтруда в зависимости от типа (ФЛ/ЮЛ) и курса
+    function updateMitTrudOrgFieldsState() {
+        const course = getSelectedCourse();
+        const show = !!course && course.courseType === 'MIT_TRUD';
+        const isFiz = document.getElementById('fizRadio').checked;
+
+        const addFields = document.getElementById("contract_form_additional_fields");
+        const innEl  = document.getElementById('student_organizationInn_input');
+        const nameEl = document.getElementById('student_organizationName_input');
+
+        // Показать/скрыть сам блок уже делается в updateAdditionalFieldsVisibility,
+        // здесь только состояние полей:
+        if (!show) {
+            if (innEl)  innEl.disabled = false;
+            if (nameEl) nameEl.disabled = false;
+            return;
+        }
+
+        if (isFiz) {
+            // Физлицо: ИНН и Наименование активны, ИНН валидируем и тянем только имя
+            if (innEl)  innEl.disabled = false;
+            if (nameEl) nameEl.disabled = false;
+        } else {
+            // Юрлицо: поля Минтруда недоступны и заполняются из секции "Организация"
+            if (innEl)  innEl.disabled = true;
+            if (nameEl) nameEl.disabled = true;
+            syncMitTrudOrgFromYurSection();
+        }
+    }
+
+    /* ===== Адресные подсказки ===== */
+    $(function () {
+        $("#student_address_input").suggestions({
+            token: "a57dd89f726e98fb3775b3b5c70dbf0c7f585512",
+            type: "ADDRESS",
+            onSelect: function (suggestion) { console.log("Выбран адрес:", suggestion); }
+        });
+    });
+
+    /* ===== Даты ===== */
+    document.addEventListener('DOMContentLoaded', function () {
+        if (window.flatpickr) {
+            flatpickr("#start_date_of_training_input", { locale: "ru", dateFormat: "Y-m-d", disable: [d => d.getDay() !== 1] });
+            flatpickr("#contract_date_input", { locale: "ru", dateFormat: "Y-m-d" });
+        }
+    });
+
+    /* ===== Маска телефона (студент, ЛПР, модалка) ===== */
+    function setupPhoneMask(inputId) {
+        const el = document.getElementById(inputId);
+        if (!el) return;
+        el.addEventListener("input", function (event) {
+            let digits = event.target.value.replace(/\D/g, "");
+            if (!digits.startsWith("7")) digits = digits.startsWith("8") ? "7" + digits.slice(1) : "7" + digits;
+            if (digits.length > 11) digits = digits.slice(0, 11);
+            const p1 = digits.slice(1, 4), p2 = digits.slice(4, 7), p3 = digits.slice(7, 9), p4 = digits.slice(9, 11);
+            let out = "+7";
+            if (p1) out += " (" + p1 + (p1.length === 3 ? ")" : "");
+            if (p2) out += " " + p2;
+            if (p3) out += "-" + p3;
+            if (p4) out += "-" + p4;
+            event.target.value = out;
+        });
+    }
+    setupPhoneMask("student_phone_input");
+    setupPhoneMask("LPR_phone");
+    setupPhoneMask("modal_student_phone");
+
+    /* ===== Toast ===== */
+    function showToast(message, type = 'info') {
+        const container = document.getElementById('toast-container');
+        if (!container) return;
+        const toast = document.createElement('div');
+        toast.className = `toast align-items-center text-white border-0 show bg-${{ success:'success', error:'danger', info:'secondary', warning:'warning' }[type] || 'secondary'}`;
+        toast.setAttribute('role','alert'); toast.setAttribute('aria-live','assertive'); toast.setAttribute('aria-atomic','true');
+        toast.innerHTML = `<div class="d-flex"><div class="toast-body">${message}</div><button type="button" class="btn-close btn-close-white me-2 m-auto" aria-label="Закрыть"></button></div>`;
+        container.appendChild(toast);
+        toast.querySelector('.btn-close').addEventListener('click', () => { toast.classList.add('hide'); toast.addEventListener('transitionend', () => toast.remove()); });
+        setTimeout(() => { toast.classList.add('hide'); toast.addEventListener('transitionend', () => toast.remove()); }, 6000);
+    }
+
+    /* ===== Тост + модалка найденного студента по СНИЛС ===== */
+    function showStudentFoundToast(student) {
+        const container = document.getElementById('toast-container');
+        if (!container) return;
+        const toast = document.createElement('div');
+        toast.className = 'toast align-items-center text-white border-0 show bg-info';
+        toast.setAttribute('role','alert'); toast.setAttribute('aria-live','assertive'); toast.setAttribute('aria-atomic','true');
+        const fio = [student.lastName, student.firstName, student.patronymic].filter(Boolean).join(' ').trim();
+        toast.innerHTML = `
+      <div class="d-flex">
+        <div class="toast-body">Найден студент с таким СНИЛС: <strong>${fio || 'без ФИО'}</strong>.</div>
+        <div class="p-2 d-flex gap-2">
+          <button type="button" class="btn btn-light btn-sm" id="toast_open_student_modal">Открыть</button>
+          <button type="button" class="btn-close btn-close-white m-auto" aria-label="Закрыть"></button>
+        </div>
+      </div>`;
+        container.appendChild(toast);
+        toast.querySelector('.btn-close').addEventListener('click', () => { toast.classList.add('hide'); toast.addEventListener('transitionend', () => toast.remove()); });
+        toast.querySelector('#toast_open_student_modal').addEventListener('click', () => {
+            fillStudentModal(student);
+            new bootstrap.Modal(document.getElementById('studentFoundModal')).show();
+            toast.classList.add('hide'); toast.addEventListener('transitionend', () => toast.remove());
+        });
+        setTimeout(() => { toast.classList.add('hide'); toast.addEventListener('transitionend', () => toast.remove()); }, 8000);
+    }
+
+    function fillStudentModal(student) {
+        document.getElementById("modal_student_last_name").value   = student.lastName || '';
+        document.getElementById("modal_student_first_name").value  = student.firstName || '';
+        document.getElementById("modal_student_patronymic").value  = student.patronymic || '';
+        document.getElementById("modal_student_phone").value       = student.phone || '';
+        document.getElementById("modal_student_email").value       = student.email || '';
+        document.getElementById("modal_student_birthdate").value   = student.birthDate || '';
+        document.getElementById("modal_student_address").value     = student.address || '';
+        document.getElementById("modal_student_education").value   = student.educationLevel || 'NONE';
+        document.getElementById("modal_student_snils").textContent = student.snils || document.getElementById("student_snils_input").value;
+    }
+
+    document.getElementById('student_modal_apply').addEventListener('click', () => {
+        document.getElementById("student_last_name_input").value     = document.getElementById("modal_student_last_name").value.trim();
+        document.getElementById("student_first_name_input").value    = document.getElementById("modal_student_first_name").value.trim();
+        document.getElementById("student_patronymic_input").value    = document.getElementById("modal_student_patronymic").value.trim();
+        document.getElementById("student_phone_input").value         = document.getElementById("modal_student_phone").value.trim();
+        document.getElementById("student_email_input").value         = document.getElementById("modal_student_email").value.trim();
+        document.getElementById("student_date_of_birth_input").value = document.getElementById("modal_student_birthdate").value;
+        document.getElementById("student_address_input").value       = document.getElementById("modal_student_address").value.trim();
+        document.getElementById("student_education_input").value     = document.getElementById("modal_student_education").value;
+
+        const modalEl = document.getElementById('studentFoundModal');
+        (bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl)).hide();
+        showToast('Данные студента загружены в форму', 'success');
+    });
+
+    /* ===== СНИЛС: маска + проверка + поиск ===== */
+    document.getElementById('student_snils_input').addEventListener('input', function (event) {
+        let v = event.target.value.replace(/\D/g, '');
+        if (v.length > 3 && v.length <= 6) v = v.slice(0,3) + '-' + v.slice(3);
+        else if (v.length > 6 && v.length <= 9) v = v.slice(0,3) + '-' + v.slice(3,6) + '-' + v.slice(6);
+        else if (v.length > 9) v = v.slice(0,3) + '-' + v.slice(3,6) + '-' + v.slice(6,9) + ' ' + v.slice(9,11);
+        event.target.value = v;
+        if (v.replace(/[^0-9]/g, '').length === 11) checkSnilsControlNumber(v.replace(/[^0-9]/g, ''));
+    });
+
+    function checkSnilsControlNumber(snils) {
+        const d = snils.split('').map(Number);
+        let sum = 0;
+        for (let i = 0; i < d.length - 2; i++) sum += d[d.length - 3 - i] * (i + 1);
+        let cn = sum;
+        if (cn >= 100) { cn = cn % 101; if (cn === 100 || cn === 101) cn = '00'; }
+        const ok = snils.slice(-2) === String(cn).padStart(2,'0');
+        document.getElementById('snils_error').style.display = ok ? 'none' : 'block';
+        if (ok) getStudentBySnils(document.getElementById("student_snils_input").value);
+    }
+
+    function getStudentBySnils(snils) {
+        fetch(`/reestr/student_info?snils=${snils}`, { method:'GET', headers:{ "Content-Type": "application/json" } })
+            .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+            .then(student => {
+                if (student && (student.lastName || student.firstName || student.patronymic)) showStudentFoundToast(student);
+                else showToast('Студент с таким СНИЛС не найден', 'info');
+            })
+            .catch(() => showToast('Ошибка при поиске студента по СНИЛС', 'error'));
+    }
+
+
+    (function initMitTrudInnHandler(){
+        const innInputEl = document.getElementById('student_organizationInn_input');
+        const nameEl  = document.getElementById("student_organizationName_input");
+        if (!innInputEl) return;
+
+        function setInnValidity(valid) {
+            if (valid === true) {
+                innInputEl.classList.remove('is-invalid'); innInputEl.classList.add('is-valid');
+            } else if (valid === false) {
+                innInputEl.classList.remove('is-valid'); innInputEl.classList.add('is-invalid');
+            } else {
+                innInputEl.classList.remove('is-valid','is-invalid');
+            }
+        }
+
+        function checkINNControlNumber(inn) {
+            const a = inn.split('').map(n => +n);
+            if (a.length === 10)  return (([2,4,10,3,5,9,4,6,8].reduce((s,w,i)=>s+a[i]*w,0) % 11) % 10) === a[9];
+            if (a.length === 12) {
+                const c1 = (([7,2,4,10,3,5,9,4,6,8].reduce((s,w,i)=>s+a[i]*w,0) % 11) % 10) === a[10];
+                const c2 = (([3,7,2,4,10,3,5,9,4,6,8].reduce((s,w,i)=>s+a[i]*w,0) % 11) % 10) === a[11];
+                return c1 && c2;
+            }
+            return false;
+        }
+
+        async function queryPartyByINN(inn) {
+            const r = await fetch("https://suggestions.dadata.ru/suggestions/api/4_1/rs/findById/party",{
+                method:"POST", mode:"cors",
+                headers:{
+                    "Content-Type":"application/json",
+                    "Accept":"application/json",
+                    "Authorization":"Token a57dd89f726e98fb3775b3b5c70dbf0c7f585512"
+                },
+                body: JSON.stringify({ query: inn })
+            });
+            if (!r.ok) throw new Error('HTTP '+r.status);
+            const data = await r.json();
+            const sug = data?.suggestions?.[0];
+            if (!sug) return null;
+            const sdata = sug.data || {};
+            const name =
+                sdata?.name?.full_with_opf ||
+                sdata?.name?.full ||
+                sug.value || '';
+            return { name };
+        }
+
+        let lastQueriedInn = '';
+
+        innInputEl.addEventListener("input", async (event) => {
+            // работаем только если выбран ФЛ и курс = МИНТРУД
+            const isFiz = document.getElementById('fizRadio').checked;
+            const course = getSelectedCourse();
+            if (!(isFiz && course?.courseType === 'MIT_TRUD')) return;
+
+            let digits = event.target.value.replace(/\D/g, '');
+            if (digits.length > 12) digits = digits.slice(0, 12);
+            event.target.value = digits;
+
+            if (digits.length === 0) {
+                setInnValidity(null); nameEl.value = ''; lastQueriedInn = '';
+                return;
+            }
+
+            if (digits.length !== 10 && digits.length !== 12) return;
+
+            const ok = checkINNControlNumber(digits);
+            setInnValidity(ok);
+            if (!ok || digits === lastQueriedInn) return;
+
+            lastQueriedInn = digits;
+            try {
+                const res = await queryPartyByINN(digits);
+                if (res?.name) nameEl.value = res.name;
+                setInnValidity(true);
+            } catch(e) {
+                // не показываем адрес/ошибку громко; просто подсветим invalid
+                setInnValidity(false);
+                console.error(e);
+            }
+        });
+    })();
+
+    /* ===== ИНН (организация/ИП): 10 → проверка → запрос; 12 → проверка → запрос ===== */
+    (function initInnHandler(){
+        const innInputEl = document.getElementById('organization_inn_input');
+        const orgNameEl  = document.getElementById("organization_name_input");
+        const orgAddrEl  = document.getElementById("organization_address_input");
+
+        function setInnValidity(valid) {
+            if (valid === true) {
+                innInputEl.classList.remove('is-invalid');
+                innInputEl.classList.add('is-valid');
+            } else if (valid === false) {
+                innInputEl.classList.remove('is-valid');
+                innInputEl.classList.add('is-invalid');
+            } else {
+                innInputEl.classList.remove('is-valid', 'is-invalid');
+            }
+        }
+
+        async function queryPartyByINN(inn) {
+            try {
+                const r = await getOrganizationByINN(inn);
+                if (!r.ok) throw new Error(`HTTP ${r.status}`);
+                const data = await r.json();
+                const sug = data?.suggestions?.[0];
+                if (!sug) {
+                    showToast('Организация/ИП по ИНН не найдены', 'warning');
+                    return;
+                }
+                const sdata = sug.data || {};
+                const name =
+                    sdata?.name?.full_with_opf ||
+                    sdata?.name?.full ||
+                    sug.value || '';
+                const addr =
+                    sdata?.address?.value ||
+                    sdata?.address?.unrestricted_value ||
+                    sdata?.address?.data?.source || '';
+
+                orgNameEl.value = name || '';
+                if (addr) orgAddrEl.value = addr;
+
+                const course = getSelectedCourse();
+                const isYur  = document.getElementById('urRadio').checked;
+                if (course?.courseType === 'MIT_TRUD' && isYur) {
+                    syncMitTrudOrgFromYurSection();
+                }
+
+                setInnValidity(true);
+            } catch (e) {
+                showToast('Ошибка при запросе организации/ИП', 'error');
+                console.error(e);
+            }
+        }
+
+        let lastQueriedInn = '';
+
+        innInputEl.addEventListener("input", function (event) {
+            // оставляем только цифры, максимум 12
+            let digits = event.target.value.replace(/\D/g, '');
+            if (digits.length > 12) digits = digits.slice(0, 12);
+            event.target.value = digits;
+
+            if (digits.length === 0) {
+                setInnValidity(null);
+                lastQueriedInn = '';
+                orgNameEl.value = '';
+                orgAddrEl.value = '';
+                return;
+            }
+
+            // Ровно 10 цифр → проверяем как ЮЛ
+            if (digits.length === 10) {
+                const ok10 = checkINNControlNumber(digits);
+                setInnValidity(ok10);
+                if (ok10 && digits !== lastQueriedInn) {
+                    lastQueriedInn = digits;
+                    queryPartyByINN(digits);
+                }
+                return;
+            }
+
+            // Ровно 12 цифр → проверяем как ИП
+            if (digits.length === 12) {
+                const ok12 = checkINNControlNumber(digits);
+                setInnValidity(ok12);
+                if (ok12 && digits !== lastQueriedInn) {
+                    lastQueriedInn = digits;
+                    queryPartyByINN(digits);
+                }
+                return;
+            }
+
+            // Промежуточные длины (1–9 или 11) — не меняем подсветку,
+            // ждём корректной длины (10 или 12)
+        });
+
+        // Проверка контрольного числа для 10 и 12 цифр
+        function checkINNControlNumber(inn) {
+            const a = inn.split('').map(n => +n);
+            if (a.length === 10) {
+                return (([2,4,10,3,5,9,4,6,8].reduce((s,w,i)=>s+a[i]*w,0) % 11) % 10) === a[9];
+            }
+            if (a.length === 12) {
+                const c1 = (([7,2,4,10,3,5,9,4,6,8].reduce((s,w,i)=>s+a[i]*w,0) % 11) % 10) === a[10];
+                const c2 = (([3,7,2,4,10,3,5,9,4,6,8].reduce((s,w,i)=>s+a[i]*w,0) % 11) % 10) === a[11];
+                return c1 && c2;
+            }
+            return false;
+        }
+        function getOrganizationByINN(inn) {
+            return fetch("https://suggestions.dadata.ru/suggestions/api/4_1/rs/findById/party",{
+                method:"POST", mode:"cors",
+                headers:{ "Content-Type":"application/json","Accept":"application/json","Authorization":"Token a57dd89f726e98fb3775b3b5c70dbf0c7f585512" },
+                body: JSON.stringify({query: inn})
+            });
+        }
+    })();
+
+    /* ===== Помощники курса/цены ===== */
+    function getSelectedCourse() {
+        const sel = document.getElementById('course_input');
+        if (!sel || !sel.value) return null;
+        try { return JSON.parse(sel.value); } catch { return null; }
+    }
+    function syncPriceFromCourse() {
+        const course = getSelectedCourse();
+        const priceEl = document.getElementById('price_per_student_input');
+        if (!course || !priceEl) return;
+        const coursePrice = (course.price ?? course.prise);
+        if (coursePrice !== undefined && coursePrice !== null && coursePrice !== '') {
+            priceEl.value = coursePrice;
+        }
+    }
+
+    /* ===== Таблица студентов (для ЮЛ) ===== */
+    function addStudentToContractTable() {
+        const course = getSelectedCourse();
+        const mainFields = [
+            "student_last_name_input","student_first_name_input","student_patronymic_input",
+            "student_date_of_birth_input","student_phone_input","student_email_input",
+            "student_snils_input","student_address_input","student_education_input"
+        ];
+        const additionalFields = course?.courseType === 'MIT_TRUD' ? ["student_position_input","student_organizationName_input"] : [];
+        const allFields = [...mainFields, ...additionalFields];
+
+        const values = allFields.map(id => document.getElementById(id)?.value.trim() ?? "");
+
+        const tbody = document.getElementById("student_table_body");
+        const row = tbody.insertRow();
+
+        const fullName = [values[0], values[1], values[2]].filter(Boolean).join(" ");
+        row.insertCell().textContent = fullName;
+
+        values.slice(3).forEach(v => {
+            const cell = row.insertCell();
+            cell.textContent = v;
+            cell.classList.add("text-nowrap","text-truncate");
+            cell.style.maxWidth = "150px";
+            cell.style.overflow = "hidden";
+        });
+
+        const delCell = row.insertCell();
+        const delBtn = document.createElement("button");
+        delBtn.textContent = "Удалить";
+        delBtn.classList.add("btn","btn-danger","btn-sm");
+        delBtn.onclick = function () { tbody.deleteRow(row.rowIndex - 1); };
+        delCell.appendChild(delBtn);
+
+        allFields.forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
+    }
+
+    function getUrStudentsList() {
+        const students = [];
+        const rows = document.getElementById("student_table_body").getElementsByTagName("tr");
+        const course = getSelectedCourse();
+        const baseFields = ["birthDate","phone","email","snils","address","educationLevel"];
+        const additionalFields = course?.courseType === 'MIT_TRUD' ? ["position","organization_name"] : [];
+
+        for (let row of rows) {
+            const cells = row.getElementsByTagName("td");
+            const student = {};
+            const fullName = (cells[0]?.textContent || "").trim().split(" ");
+            if (fullName[0]) student.lastName = fullName[0];
+            if (fullName[1]) student.firstName = fullName[1];
+            if (fullName[2]) student.patronymic = fullName[2];
+            baseFields.forEach((field, i) => {
+                const val = (cells[i + 1]?.textContent || "").trim();
+                if (val !== "") student[field] = val;
+            });
+            if (course?.courseType === 'MIT_TRUD') {
+                additionalFields.forEach((field, i) => {
+                    const val = (cells[i + 7]?.textContent || "").trim();
+                    if (val !== "") student[field] = val;
+                });
+            }
+            students.push(student);
+        }
+        return students;
+    }
+
+    /* ===== Справочники менеджеров/курсов ===== */
+    async function fetchManagers() {
+        try { const r = await fetch('/reestr/managers/getAll', { headers: { 'Content-Type': 'application/json' }}); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
+        catch { return []; }
+    }
+    async function fetchCourses() {
+        try { const r = await fetch('/reestr/courses/getAll', { headers: { 'Content-Type': 'application/json' }}); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
+        catch { return []; }
+    }
+
+    function renderSelectOptions(data, selectIds, labelField) {
+        selectIds.forEach(selectId => {
+            const selectElement = document.getElementById(selectId);
+            selectElement.innerHTML = '';
+            data.forEach(item => {
+                const option = document.createElement("option");
+                option.value = JSON.stringify(item);
+                option.textContent = item[labelField];
+                selectElement.appendChild(option);
+            });
+            if (selectId === "course_input") {
+                updateAdditionalFieldsVisibility();
+                syncPriceFromCourse(); // безопасно: курса ещё нет => просто ничего не сделает
+            }
+        });
+    }
+
+    /* ===== КУРСЫ: режим "сначала категории, потом курсы" ===== */
+    let ALL_COURSES = [];
+    let CURRENT_CATEGORY = null;
+
+    function initCourseSelectWithCategories(courses) {
+        ALL_COURSES = Array.isArray(courses) ? courses : [];
+        populateCourseCategories(); // стартово — только категории, не открываем
+    }
+
+    function getUniqueCategories() {
+        return [...new Set(ALL_COURSES.map(c => c?.category).filter(Boolean))]
+            .sort((a, b) => String(a).localeCompare(String(b), 'ru', { sensitivity: 'base' }));
+    }
+
+    // аккуратно «переоткрываем» нативный селект (лучший доступный способ)
+    function reopenDropdown(selectEl) {
+        // Chrome/Chromium: пробуем нативный API, если есть
+        if (selectEl && typeof selectEl.showPicker === 'function') {
+            try { selectEl.showPicker(); return; } catch {}
+        }
+        // Фолбэк: небольшая задержка и синтетический клик
+        setTimeout(() => {
+            try {
+                selectEl.focus();
+                selectEl.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, view: window }));
+                selectEl.dispatchEvent(new MouseEvent('mouseup',   { bubbles: true, cancelable: true, view: window }));
+                selectEl.dispatchEvent(new MouseEvent('click',     { bubbles: true, cancelable: true, view: window }));
+            } catch {}
+        }, 0);
+    }
+
+    function populateCourseCategories(opts = { autoOpen: false }) {
+        CURRENT_CATEGORY = null;
+        const select = document.getElementById('course_input');
+        if (!select) return;
+        select.innerHTML = '';
+
+        const ph = document.createElement('option');
+        ph.textContent = '— выберите категорию —';
+        ph.disabled = true; ph.selected = true; ph.hidden = true;
+        select.appendChild(ph);
+
+        getUniqueCategories().forEach(cat => {
+            const opt = document.createElement('option');
+            opt.textContent = cat;
+            opt.value = '__cat__:' + cat;
+            opt.dataset.type = 'category';
+            select.appendChild(opt);
+        });
+
+        if (opts.autoOpen) reopenDropdown(select);
+    }
+
+    function populateCoursesByCategory(category, opts = { autoOpen: false }) {
+        CURRENT_CATEGORY = category;
+        const select = document.getElementById('course_input');
+        if (!select) return;
+        select.innerHTML = '';
+
+        const ph = document.createElement('option');
+        ph.textContent = '— выберите курс —';
+        ph.disabled = true; ph.selected = true; ph.hidden = true;
+        select.appendChild(ph);
+
+        const back = document.createElement('option');
+        back.textContent = '← Категории';
+        back.value = '__back__';
+        back.dataset.type = 'back';
+        select.appendChild(back);
+
+        ALL_COURSES
+            .filter(c => c?.category === category)
+            .forEach(c => {
+                const opt = document.createElement('option');
+                opt.textContent = c.courseName;
+                opt.value = JSON.stringify(c); // как и раньше: в value лежит JSON курса
+                select.appendChild(opt);
+            });
+
+        if (opts.autoOpen) reopenDropdown(select);
+    }
+
+    // Навигация категория/назад в change, как раньше — только добавили авто-открытие
+    document.getElementById('course_input').addEventListener('change', function (e) {
+        const sel = e.target;
+        const opt = sel.options[sel.selectedIndex];
+        if (!opt) return;
+
+        if (opt.dataset.type === 'category') {
+            const category = opt.value.slice('__cat__:'.length);
+            populateCoursesByCategory(category, { autoOpen: true });
+            return; // курс ещё не выбран
+        }
+
+        if (opt.dataset.type === 'back') {
+            populateCourseCategories({ autoOpen: true });
+            return;
+        }
+
+        // выбран конкретный курс — ничего не открываем
+    });
+
+    function showManagers() { fetchManagers().then(ms => renderSelectOptions(ms.filter(m => !m.deleted), ["manager_input"], "managerName")); }
+    function showCourses()  {
+        fetchCourses().then(cs => {
+            const list = cs.filter(c => !c.deleted);
+            initCourseSelectWithCategories(list);
+        });
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+        showManagers();
+        showCourses();
+        updateFormVisibility();
+        toggleLprVisibility();
+        updateMitTrudOrgFieldsState();
+    });
+
+    /* ===== Видимость блоков ФЛ/ЮЛ ===== */
+    function updateFormVisibility() {
+        const orgTitle   = document.getElementById("org_section_title");
+        const orgFields  = document.getElementById("ur_organization_fields");
+        const addBtn     = document.getElementById("add_student_to_contract_table");
+        const studentTbl = document.getElementById("student_table");
+        const isFiz      = document.getElementById("fizRadio").checked;
+
+        orgTitle.classList.toggle('d-none', isFiz);
+        orgFields.classList.toggle('d-none', isFiz);
+        addBtn.classList.toggle('d-none', isFiz);
+        studentTbl.classList.toggle('d-none', isFiz);
+    }
+    document.getElementById('fizRadio').addEventListener('change', () => { updateFormVisibility(); updateMitTrudOrgFieldsState(); });
+    document.getElementById('urRadio').addEventListener('change', () => { updateFormVisibility(); updateMitTrudOrgFieldsState(); });
+
+    // следим за ЮЛ-организацией, чтобы сразу подставлять в отключённые поля Минтруда
+    document.addEventListener('DOMContentLoaded', () => {
+        ['organization_inn_input','organization_name_input'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.addEventListener('input', () => {
+                const course = getSelectedCourse();
+                const isYur = document.getElementById('urRadio').checked;
+                if (course?.courseType === 'MIT_TRUD' && isYur) syncMitTrudOrgFromYurSection();
+            });
+        });
+    });
+
+    /* ===== ЛПР: заголовок и поля скрывать, если чекбокс снят ===== */
+    function toggleLprVisibility() {
+        const on = document.getElementById('LPR').checked;
+        document.getElementById('lpr_section_title').classList.toggle('d-none', !on);
+        document.getElementById('LPR_input').style.display = on ? 'flex' : 'none';
+    }
+    document.getElementById('LPR').addEventListener('change', toggleLprVisibility);
+
+    /* ===== Доп. поля для MIT_TRUD + синхронизация цены при смене курса ===== */
+    function updateAdditionalFieldsVisibility() {
+        const course = getSelectedCourse();
+        if (!course) return;
+
+        const addFields = document.getElementById("contract_form_additional_fields");
+        const posHead   = document.getElementById("position_cell");
+        const orgHead   = document.getElementById("organization_cell");
+        const posCells  = document.querySelectorAll("#student_table_body td:nth-child(8)");
+        const orgCells  = document.querySelectorAll("#student_table_body td:nth-child(9)");
+
+        const show = course.courseType === "MIT_TRUD";
+        addFields.style.display = show ? 'flex' : 'none';
+        posHead.style.display   = show ? 'table-cell' : 'none';
+        orgHead.style.display   = show ? 'table-cell' : 'none';
+        posCells.forEach(c => c.style.display = show ? 'table-cell' : 'none');
+        orgCells.forEach(c => c.style.display = show ? 'table-cell' : 'none');
+
+        // НОВОЕ: настроить доступность полей Минтруда
+        updateMitTrudOrgFieldsState();
+    }
+
+    // как и было: отдельный обработчик для курса
+    document.getElementById('course_input').addEventListener('change', () => {
+        updateAdditionalFieldsVisibility();
+        syncPriceFromCourse();
+    });
+
+    /* ===== Сабмит формы договора ===== */
+    const ur_contract_form = document.getElementById("ur_contract_form");
+    ur_contract_form.addEventListener("submit", addContract);
+
+    async function parseContractResponse(res) {
+        const ct = (res.headers.get('content-type') || '').toLowerCase();
+        if (ct.includes('application/json')) {
+            const data = await res.json(); const number = data?.number ?? data?.id ?? null;
+            return { ok: true, data, number };
+        }
+        const text = await res.text(); const m = text.match(/\b\d+\b/);
+        return { ok: true, data: text, number: m ? m[0] : null };
+    }
+
+    function resetContractForm() {
+        document.getElementById('fizRadio').checked = true;
+        document.getElementById('urRadio').checked  = false;
+
+        ['organization_inn_input','organization_name_input','organization_address_input'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+        ['manager_input','course_input','contract_type','contract_payment_status'].forEach(id => { const el = document.getElementById(id); if (el) el.selectedIndex = 0; });
+
+        ['start_date_of_training_input','contract_date_input','contract_number_input','price_per_student_input'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+
+        const lpr = document.getElementById('LPR'); if (lpr) lpr.checked = false;
+        ['LPR_name','LPR_phone'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+
+        [
+            'student_last_name_input','student_first_name_input','student_patronymic_input',
+            'student_phone_input','student_email_input','student_address_input',
+            'student_date_of_birth_input','student_snils_input',
+            'student_position_input','student_organizationName_input','student_organizationInn_input' // <-- добавить
+        ].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+        const eduSel = document.getElementById('student_education_input'); if (eduSel) eduSel.selectedIndex = 0;
+
+        const tbody = document.getElementById('student_table_body'); if (tbody) tbody.innerHTML = '';
+
+        updateFormVisibility();
+        toggleLprVisibility();
+        updateAdditionalFieldsVisibility();
+        syncPriceFromCourse();
+    }
+
+    async function addContract(event) {
+        event.preventDefault();
+        const submitBtn = event.submitter || document.querySelector('#ur_contract_form button[type="submit"]');
+        const originalHTML = submitBtn ? submitBtn.innerHTML : null;
+        if (submitBtn) { submitBtn.disabled = true; submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Отправка...'; }
+        showToast('Отправляем данные...', 'info');
+
+        try {
+            const course  = getSelectedCourse();
+            const manager = JSON.parse(document.getElementById('manager_input').value);
+            const hasLpr   = document.getElementById('LPR').checked;
+            const lprName  = document.getElementById('LPR_name').value.trim();
+            const lprPhone = document.getElementById('LPR_phone').value.trim();
+
+            const contractDate    = document.getElementById('contract_date_input').value.trim();
+            const numberRaw       = document.getElementById('contract_number_input').value.trim();
+            const pricePerStudent = parseFloat(document.getElementById('price_per_student_input').value.replace(',', '.'));
+
+            if (isNaN(pricePerStudent)) {
+                throw new Error('Введите корректную «Цена за одного слушателя».');
+            }
+            if (hasLpr && (!lprName || !lprPhone)) {
+                throw new Error('Заполните имя и телефон ЛПР или снимите галочку «Есть лицо, принимающее решения».');
+            }
+
+            let requestBody = null;
+
+            // NEW: флаг Минтруда считаем один раз
+            const isMitTrud = course?.courseType === 'MIT_TRUD'; // CHANGED: вычисляем флаг заранее
+
+            if (document.getElementById('fizRadio').checked) {
+                // === ФИЗЛИЦО ===
+                const studentFields = [
+                    { id: "student_last_name_input", key: "lastName" },
+                    { id: "student_first_name_input", key: "firstName" },
+                    { id: "student_patronymic_input", key: "patronymic" },
+                    { id: "student_date_of_birth_input", key: "birthDate" },
+                    { id: "student_phone_input", key: "phone" },
+                    { id: "student_email_input", key: "email" },
+                    { id: "student_snils_input", key: "snils" },
+                    { id: "student_address_input", key: "address" },
+                    { id: "student_education_input", key: "educationLevel" }
+                ];
+                const studentData = {};
+                studentFields.forEach(f => {
+                    const el = document.getElementById(f.id);
+                    const val = el ? el.value.trim() : "";
+                    if (val !== "") studentData[f.key] = val;
+                });
+
+                // Данные полей, относящихся к Минтруду
+                const pos = (document.getElementById("student_position_input")?.value || "").trim();
+                const orgNameForFl = (document.getElementById("student_organizationName_input")?.value || "").trim();
+                const orgInnDigitsFl = (document.getElementById('student_organizationInn_input')?.value || '').replace(/\D/g, '') || null;
+
+                // Формируем объект студента c условными полями
+                const oneStudent = {
+                    student: studentData,
+                    status: null
+                };
+
+                // CHANGED: Добавляем МИНТРУД-поля ТОЛЬКО если isMitTrud
+                if (isMitTrud) {
+                    if (pos) oneStudent.studentPosition = pos;
+                    if (orgNameForFl) oneStudent.studentOrganizationName = orgNameForFl;
+                    if (orgInnDigitsFl) oneStudent.studentOrganizationInn = orgInnDigitsFl;
+                }
+
+                const contractStudents = [oneStudent];
+
+                requestBody = {
+                    type: document.getElementById("contract_type").value.trim(),
+                    startDateOfTraining: document.getElementById("start_date_of_training_input").value.trim(),
+                    status: document.getElementById("contract_payment_status").value.trim(),
+                    manager: { id: manager.id },
+                    course: { id: course?.id },
+                    contractDate: contractDate || null,
+                    number: numberRaw,
+                    totalPrice: pricePerStudent,         // один слушатель
+                    pricePerStudent: pricePerStudent,
+                    organization: null,
+                    contractStudents,
+                    lprName: hasLpr ? lprName : null,
+                    lprPhone: hasLpr ? lprPhone : null
+                };
+            } else {
+                // === ЮРЛИЦО ===
+                const students = getUrStudentsList();
+                const organization = {
+                    inn:      document.getElementById("organization_inn_input").value.trim(),
+                    name:     document.getElementById("organization_name_input").value.trim(),
+                    address:  document.getElementById("organization_address_input").value.trim()
+                };
+                if (!organization.inn || !organization.name || !organization.address) {
+                    throw new Error('Все поля организации должны быть заполнены.');
+                }
+
+                // NEW: нормализованный ИНН организации для вложения в студентов (Минтруд)
+                const orgInnDigitsUl = organization.inn.replace(/\D/g, '') || null; // CHANGED: объявлено до map
+
+                const contractStudents = students.map(s => {
+                    // Базовые поля студента в договоре
+                    const one = {
+                        student: s,
+                        status: null
+                    };
+
+                    // CHANGED: Добавляем поля Минтруда ТОЛЬКО если isMitTrud
+                    if (isMitTrud) {
+                        if (s.position) one.studentPosition = s.position;
+                        if (s.organization_name) one.studentOrganizationName = s.organization_name;
+                        if (orgInnDigitsUl) one.studentOrganizationInn = orgInnDigitsUl;
+                    }
+
+                    return one;
+                });
+
+                const totalPrice = pricePerStudent * contractStudents.length;
+
+                requestBody = {
+                    type: document.getElementById("contract_type").value.trim(),
+                    startDateOfTraining: document.getElementById("start_date_of_training_input").value.trim(),
+                    status: document.getElementById("contract_payment_status").value.trim(),
+                    manager: { id: manager.id },
+                    course: { id: (course || {}).id },
+                    contractDate: contractDate || null,
+                    number: numberRaw,
+                    pricePerStudent: pricePerStudent,
+                    totalPrice: totalPrice,
+                    organization,
+                    contractStudents,
+                    lprName: hasLpr ? lprName : null,
+                    lprPhone: hasLpr ? lprPhone : null
+                };
+            }
+
+            const res = await fetch("/reestr/contracts/add", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": csrfTokenFromMeta },
+                body: JSON.stringify(requestBody)
+            });
+
+            if (!res.ok) {
+                const txt = await res.text().catch(()=> '');
+                if (res.status === 409) throw new Error('Такой номер договора уже занят. Введите другой или оставьте пустым.');
+                throw new Error(`Ошибка при отправке данных (${res.status}): ${txt || 'без сообщения'}`);
+            }
+
+            const { number } = await parseContractResponse(res);
+            showToast(number ? `Договор ${number} был успешно создан` : 'Договор был успешно создан', 'success');
+            resetContractForm();
+
+        } catch (err) {
+            showToast(err.message || 'Не удалось создать договор', 'error');
+            console.error(err);
+        } finally {
+            if (submitBtn) { submitBtn.disabled = false; submitBtn.innerHTML = originalHTML || 'Отправить'; }
+        }
+    }
+
+</script>
+</body>
+</html>

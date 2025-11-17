@@ -1,0 +1,11 @@
+spring:
+  config:
+    activate:
+      on-profile: dev
+
+local:
+  kms:
+    secretKey: "${LOCAL_KMS_SECRET_KEY:base64-secret-here}"  # Base64-строка секретного ключа
+
+---
+

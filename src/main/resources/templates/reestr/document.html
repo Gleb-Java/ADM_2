@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Отображение документа</title>
+    <style>
+        /* Обеспечим, чтобы элемент занимал весь экран */
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #000;
+        }
+    </style>
+</head>
+<body>
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+        // Вызываем функцию с текущим URL
+        getStudentDocument(window.location.href);
+    });
+
+    function getStudentDocument(url) {
+        const urlObj = new URL(url);
+        // Из строки запроса получаем параметр 'id'
+        const studentDocumentId = urlObj.searchParams.get("id");
+
+        fetch(`/reestr/studentDocument/get?id=${studentDocumentId}`, {
+            method: "GET",
+            headers: {
+                'Content-Type': 'application/json'
+            }
+        })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`Ошибка HTTP: ${response.status}`);
+                }
+                return response.json();
+            })
+            .then(studentDocument => {
+                console.log(studentDocument);
+                displayDocument(studentDocument);
+            })
+            .catch(error => {
+                console.error("Ошибка при получении документа:", error);
+            });
+    }
+
+    function displayDocument(documentData) {
+        let mimeType = '';
+        let element = null;
+        const extension = documentData.extension.toLowerCase();
+
+        // Определяем MIME‑тип по расширению
+        switch(extension) {
+            // Изображения
+            case 'jpg':
+            case 'jpeg':
+            case 'png':
+            case 'gif':
+            case 'bmp':
+                mimeType = `image/${extension === 'jpg' ? 'jpeg' : extension}`;
+                element = document.createElement('img');
+                element.src = `data:${mimeType};base64,${documentData.fileData}`;
+                // Настройки для полного экрана
+                element.style.width = '100vw';
+                element.style.height = '100vh';
+                element.style.objectFit = 'contain';
+                break;
+            // PDF
+            case 'pdf':
+                mimeType = 'application/pdf';
+                element = document.createElement('iframe');
+                element.src = `data:${mimeType};base64,${documentData.fileData}`;
+                element.style.width = '100vw';
+                element.style.height = '100vh';
+                element.style.border = 'none';
+                break;
+            // Word документы
+            case 'doc':
+            case 'docx':
+                // MIME типы для Word
+                mimeType = (extension === 'doc')
+                    ? 'application/msword'
+                    : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+                // Преобразуем Base64 в Blob
+                const byteCharacters = atob(documentData.fileData);
+                const byteNumbers = new Array(byteCharacters.length);
+                for (let i = 0; i < byteCharacters.length; i++) {
+                    byteNumbers[i] = byteCharacters.charCodeAt(i);
+                }
+                const byteArray = new Uint8Array(byteNumbers);
+                const blob = new Blob([byteArray], { type: mimeType });
+                const blobUrl = URL.createObjectURL(blob);
+
+                // Поскольку браузеры не умеют отображать Word файлы напрямую,
+                // можно либо открыть файл в новом окне:
+                window.open(blobUrl, '_blank');
+
+                // Либо использовать iframe с онлайн‑просмотрщиком, например, Google Docs Viewer:
+                // element = document.createElement('iframe');
+                // element.src = `https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(blobUrl)}`;
+                // element.style.width = '100vw';
+                // element.style.height = '100vh';
+                break;
+            default:
+                console.error('Неподдерживаемый тип файла');
+                return;
+        }
+
+        // Если элемент для отображения создан (для изображений и PDF)
+        if (element) {
+            // Очищаем тело документа, чтобы ничего не мешало
+            document.body.innerHTML = '';
+            document.body.appendChild(element);
+        }
+    }
+</script>
+</body>
+</html>

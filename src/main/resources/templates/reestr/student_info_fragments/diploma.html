@@ -1,0 +1,266 @@
+<!-- templates/reestr/student_info_fragments/diploma.html -->
+<div th:fragment="content">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="mb-0">Итоговые документы</h6>
+        <button type="button" class="btn btn-outline-primary btn-sm" id="diplomaAddBtn">
+            <i class="bi bi-plus-lg me-1"></i> Добавить итоговый документ
+        </button>
+    </div>
+
+    <div id="diplomas_loading" class="alert alert-light border small d-none mb-2" role="status" aria-live="polite">
+        Подождите, идёт загрузка дипломов…
+    </div>
+
+    <ul class="list-group" id="diplomas_list"></ul>
+
+    <!-- Модалка диплома -->
+    <div class="modal fade" id="diplomaModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Создать диплом</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="diploma_edit_id">
+                    <div class="row g-3">
+                        <div class="col-md-3"><label class="form-label">Серия</label><input type="text" class="form-control form-control-sm" id="diploma_series"></div>
+                        <div class="col-md-3"><label class="form-label">Номер</label><input type="text" class="form-control form-control-sm" id="diploma_number"></div>
+                        <div class="col-md-6"><label class="form-label">Регистрационный номер</label><input type="text" class="form-control form-control-sm" id="diploma_reg_number"></div>
+                        <div class="col-md-3"><label class="form-label">Серия приложения</label><input type="text" class="form-control form-control-sm" id="diploma_appendix_series"></div>
+                        <div class="col-md-3"><label class="form-label">Номер приложения</label><input type="text" class="form-control form-control-sm" id="diploma_appendix_number"></div>
+                        <div class="col-md-3"><label class="form-label">Дата выдачи</label><input type="date" class="form-control form-control-sm" id="diploma_issue_date"></div>
+                        <div class="col-md-3"><label class="form-label">Трек-номер</label><input type="text" class="form-control form-control-sm" id="diploma_track_number"></div>
+                        <div class="col-12">
+                            <label class="form-label">Скан-копия</label>
+                            <input type="file" class="form-control form-control-sm" id="diploma_scan_copy" accept=".pdf,.png,.jpg,.jpeg,.webp">
+                            <div class="form-text">PDF или изображение</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button id="diploma_save_btn" type="button" class="btn btn-primary btn-sm">Сохранить</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        window.DiplomaTab = window.DiplomaTab || {};
+        (function(NS){
+            const DIPLOMA_CREATE_URL = '/reestr/diplomas/create';
+            const DIPLOMA_GETALL_URL = '/reestr/diplomas/getAll';
+
+            let currentDiplomas = [];
+            let existingScanCopyForEdit = null;
+
+            function normalizeDiplomas(d) {
+                if (!d) return [];
+                if (Array.isArray(d)) return d;
+                if (Array.isArray(d.items)) return d.items;
+                if (Array.isArray(d.content)) return d.content;
+                if (Array.isArray(d.list)) return d.list;
+                return [];
+            }
+            function getDiplomaId(d) { return d?.id || d?.uuid || d?.diplomaId || null; }
+
+            function setBusy(isBusy) {
+                const addBtn  = document.getElementById('diplomaAddBtn');
+                const saveBtn = document.getElementById('diploma_save_btn');
+                const list    = document.getElementById('diplomas_list');
+                const loading = document.getElementById('diplomas_loading');
+                const tab     = document.getElementById('diploma');
+
+                if (addBtn)  addBtn.disabled  = isBusy;
+                if (saveBtn) saveBtn.disabled = isBusy;
+                if (list) list.querySelectorAll('button').forEach(b => b.disabled = isBusy);
+                if (loading) loading.classList.toggle('d-none', !isBusy);
+
+                if (tab) {
+                    tab.setAttribute('aria-busy', String(isBusy));
+                    tab.style.pointerEvents = isBusy ? 'none' : '';
+                    tab.style.opacity = isBusy ? '.6' : '';
+                }
+            }
+
+            function renderDiplomas(list) {
+                list = normalizeDiplomas(list);
+                const ul = document.getElementById('diplomas_list');
+                ul.innerHTML = '';
+                if (!list.length) {
+                    const li = document.createElement('li');
+                    li.className = 'list-group-item text-secondary';
+                    li.textContent = 'Дипломов пока нет';
+                    ul.appendChild(li);
+                    return;
+                }
+                list.forEach(d => {
+                    const li = document.createElement('li');
+                    li.className = 'list-group-item d-flex justify-content-between align-items-center';
+
+                    const left = document.createElement('div');
+                    left.innerHTML = `
+            <div><strong>${d.diplomaSeries || '—'} ${d.diplomaNumber || ''}</strong></div>
+            <div class="small text-secondary">Рег. №: ${d.registrationNumber || '—'}</div>
+            <div class="small text-secondary">Приложение: ${d.appendixSeries || '—'} ${d.appendixNumber || ''}</div>
+            <div class="small text-secondary">Дата: ${toISODate(d.issueDate) || '—'} · Трек: ${d.trackNumber || '—'}</div>
+          `;
+                    li.appendChild(left);
+
+                    const right = document.createElement('div');
+                    right.className = 'd-flex gap-2';
+
+                    const canView = !!d.scanCopy;
+                    const viewBtn = document.createElement('button');
+                    viewBtn.type='button'; viewBtn.className = `btn btn-outline-primary btn-sm${canView?'':' disabled'}`;
+                    viewBtn.innerHTML = '<i class="bi bi-file-earmark-pdf"></i>';
+                    if (canView) viewBtn.addEventListener('click', () => openBase64InNewTab(d.scanCopy));
+                    else { viewBtn.setAttribute('title','Скан не прикреплён'); viewBtn.setAttribute('data-bs-toggle','tooltip'); }
+                    right.appendChild(viewBtn);
+
+                    const editBtn = document.createElement('button');
+                    editBtn.type='button'; editBtn.className='btn btn-outline-secondary btn-sm';
+                    editBtn.innerHTML='<i class="bi bi-pencil-square me-1"></i>';
+                    editBtn.addEventListener('click', () => openDiplomaModal(d));
+                    right.appendChild(editBtn);
+
+                    li.appendChild(right); ul.appendChild(li);
+                });
+
+                initTooltips();
+            }
+
+            async function loadDiplomas(contractStudentId) {
+                const listEl = document.getElementById('diplomas_list');
+                listEl.innerHTML = '';
+                if (!contractStudentId) {
+                    listEl.innerHTML = '<li class="list-group-item text-secondary">Сначала выберите договор студента</li>';
+                    currentDiplomas = [];
+                    return;
+                }
+                setBusy(true);
+                try {
+                    const res = await fetch(`${DIPLOMA_GETALL_URL}/${encodeURIComponent(contractStudentId)}`, { headers:{ 'Accept':'application/json' }});
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                    const raw = await res.json();
+                    currentDiplomas = normalizeDiplomas(raw);
+                    renderDiplomas(currentDiplomas);
+                } catch (e) {
+                    console.error('Не удалось загрузить дипломы:', e);
+                    currentDiplomas = [];
+                    listEl.innerHTML = '<li class="list-group-item text-danger">Не удалось загрузить дипломы</li>';
+                    showToast('Ошибка загрузки дипломов', 'error');
+                } finally {
+                    setBusy(false);
+                }
+            }
+
+            async function loadDiplomasForCurrentStudent(forceReload=false) {
+                const contractStudentId = document.getElementById('contractStudentId_form')?.value?.trim() || '';
+                if (!contractStudentId) return [];
+                if (forceReload || currentDiplomas.length===0) {
+                    try {
+                        const res = await fetch(`/reestr/diplomas/getAll/${encodeURIComponent(contractStudentId)}`, { headers:{ 'Accept':'application/json' }});
+                        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                        const raw = await res.json(); currentDiplomas = normalizeDiplomas(raw);
+                        return currentDiplomas;
+                    } catch (e) { console.error(e); return []; }
+                } else return currentDiplomas;
+            }
+
+            function openDiplomaModal(diploma=null) {
+                ['diploma_series','diploma_number','diploma_reg_number','diploma_appendix_series','diploma_appendix_number','diploma_issue_date','diploma_track_number','diploma_scan_copy']
+                    .forEach(id => { const el=document.getElementById(id); if (el) el.value=''; });
+
+                existingScanCopyForEdit = null;
+                document.getElementById('diploma_edit_id').value = '';
+                document.querySelector('#diplomaModal .modal-title').textContent = 'Создать диплом';
+
+                const editId = getDiplomaId(diploma);
+                if (editId) {
+                    document.getElementById('diploma_edit_id').value = editId;
+                    document.getElementById('diploma_series').value          = diploma.diplomaSeries || '';
+                    document.getElementById('diploma_number').value          = diploma.diplomaNumber || '';
+                    document.getElementById('diploma_reg_number').value      = diploma.registrationNumber || '';
+                    document.getElementById('diploma_appendix_series').value = diploma.appendixSeries || '';
+                    document.getElementById('diploma_appendix_number').value = diploma.appendixNumber || '';
+                    document.getElementById('diploma_issue_date').value      = diploma.issueDate || '';
+                    document.getElementById('diploma_track_number').value    = diploma.trackNumber || '';
+                    existingScanCopyForEdit = diploma.scanCopy || null;
+                    document.querySelector('#diplomaModal .modal-title').textContent = 'Редактировать диплом';
+                }
+                new bootstrap.Modal(document.getElementById('diplomaModal')).show();
+            }
+
+            async function submitDiploma() {
+                const contractStudentId = document.getElementById('contractStudentId_form').value;
+                if (!contractStudentId) { showToast('Сначала выберите договор студента', 'info'); return; }
+
+                const editId = document.getElementById('diploma_edit_id').value || null;
+                const payload = {
+                    diplomaSeries:      document.getElementById('diploma_series').value.trim() || null,
+                    diplomaNumber:      document.getElementById('diploma_number').value.trim() || null,
+                    registrationNumber: document.getElementById('diploma_reg_number').value.trim() || null,
+                    appendixSeries:     document.getElementById('diploma_appendix_series').value.trim() || null,
+                    appendixNumber:     document.getElementById('diploma_appendix_number').value.trim() || null,
+                    issueDate:          document.getElementById('diploma_issue_date').value || null,
+                    trackNumber:        document.getElementById('diploma_track_number').value.trim() || null,
+                    scanCopy:           null,
+                    contractStudent:    { id: contractStudentId }
+                };
+
+                const fileInput = document.getElementById('diploma_scan_copy');
+                if (fileInput.files.length) payload.scanCopy = await fileToBase64(fileInput.files[0]);
+                else if (editId) payload.scanCopy = existingScanCopyForEdit || null;
+
+                let url = DIPLOMA_CREATE_URL, method = 'POST';
+                if (editId) url = `/reestr/diplomas/update/${encodeURIComponent(editId)}`;
+
+                const closeSavingToast = showStickyToast('Идёт сохранение итогового документа…', 'info');
+                let closed = false; const safeClose = ()=>{ if(!closed){ closeSavingToast(); closed=true; } };
+
+                try {
+                    const res = await fetch(url, {
+                        method,
+                        headers: { 'Content-Type':'application/json', 'Accept':'application/json, application/problem+json', 'X-CSRF-TOKEN': csrfTokenFromMeta },
+                        body: JSON.stringify(payload)
+                    });
+                    safeClose();
+                    if (!res.ok) {
+                        let reason = ''; try {
+                            const ct = res.headers.get('content-type')||'';
+                            if (ct.includes('json')) { const err = await res.json(); reason = err?.detail || err?.title || err?.message || '';}
+                            else { const t = await res.text(); reason = (t && t.length<500) ? t : ''; }
+                        } catch {}
+                        showToast(`${editId ? 'Ошибка обновления' : 'Ошибка создания'} диплома: ${res.status}${reason?' — '+reason:''}`,'error');
+                        return;
+                    }
+                    showToast(editId ? 'Диплом обновлён' : 'Диплом создан', 'success');
+                    bootstrap.Modal.getInstance(document.getElementById('diplomaModal')).hide();
+                    const csId = document.getElementById('contractStudentId_form').value;
+                    await loadDiplomas(csId);
+                } catch (e) {
+                    safeClose();
+                    showToast(`${editId ? 'Ошибка обновления' : 'Ошибка создания'} диплома`, 'error');
+                    console.error(e);
+                }
+            }
+
+            // Публичные методы для других вкладок (уведомлениям нужны списки)
+            NS.loadDiplomas = loadDiplomas;
+            NS.loadDiplomasForCurrentStudent = loadDiplomasForCurrentStudent;
+            NS.normalizeDiplomas = normalizeDiplomas;
+
+            // init
+            document.addEventListener('DOMContentLoaded', () => {
+                document.getElementById('diplomaAddBtn')?.addEventListener('click', () => openDiplomaModal());
+                document.getElementById('diploma_save_btn')?.addEventListener('click', submitDiploma);
+            });
+
+            document.addEventListener('contractStudent:loaded', (evt) => {
+                const cs = evt.detail.contractStudent;
+                loadDiplomas(cs.id);
+            });
+        })(window.DiplomaTab);
+    </script>
+</div>

@@ -1,0 +1,63 @@
+<!-- templates/reestr/student_info_fragments/education.html -->
+<div th:fragment="content">
+    <div class="bg-light p-3 rounded mb-3">
+        <h6 class="text-muted mb-3">Даты обучения</h6>
+        <div class="d-flex justify-content-between">
+            <div><span class="small text-secondary">Начало:</span><p id="date_of_start" class="mb-0 fw-bold"></p></div>
+            <div><span class="small text-secondary">Окончание:</span><p id="graduate_gate" class="mb-0 fw-bold"></p></div>
+        </div>
+    </div>
+
+    <div class="mb-3">
+        <label for="groupName" class="form-label">Название группы</label>
+        <input type="text" class="form-control form-control-sm" id="groupName" placeholder="Введите название группы">
+    </div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-md-6">
+            <label for="finalGrade" class="form-label">Оценка за итоговое тестирование</label>
+            <select class="form-select form-select-sm" id="finalGrade">
+                <option value="">Не выбрано</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+                <option value="5">5</option>
+                <option value="зачет">зачет</option>
+            </select>
+        </div>
+        <div class="col-md-6">
+            <label for="finalGradeDate" class="form-label">Дата итогового тестирования</label>
+            <input type="date" class="form-control form-control-sm" id="finalGradeDate">
+        </div>
+    </div>
+
+    <div class="row g-3 mb-0">
+        <div class="col-md-6">
+            <label for="login" class="form-label">Логин</label>
+            <input type="text" class="form-control form-control-sm" id="login" placeholder="Введите логин">
+        </div>
+        <div class="col-md-6">
+            <label for="pass" class="form-label">Пароль</label>
+            <input type="text" class="form-control form-control-sm" id="pass" placeholder="Введите пароль">
+        </div>
+    </div>
+
+    <div class="mt-3">
+        <label for="link" class="form-label">Ссылка</label>
+        <input type="text" class="form-control form-control-sm" id="link" placeholder="Введите URL ссылки">
+    </div>
+
+    <script>
+        // наполняем данными при выборе договора
+        document.addEventListener('contractStudent:loaded', (evt) => {
+            const cs = evt.detail.contractStudent;
+            document.getElementById('date_of_start').textContent = cs.contract?.startDateOfTraining || '';
+            document.getElementById('graduate_gate').textContent = cs.contract?.graduationDate || '';
+            document.getElementById('groupName').value = cs.group?.name || '';
+            document.getElementById('login').value     = cs.login || '';
+            document.getElementById('pass').value      = cs.pass  || '';
+            document.getElementById('link').value      = cs.link  || '';
+            document.getElementById('finalGrade').value     = cs.finalGrade || '';
+            document.getElementById('finalGradeDate').value = toISODate(cs.finalGradeDate || '');
+        });
+    </script>
+</div>

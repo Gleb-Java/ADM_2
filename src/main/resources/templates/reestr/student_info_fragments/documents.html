@@ -1,0 +1,420 @@
+<!-- templates/reestr/student_info_fragments/documents.html -->
+<div th:fragment="content">
+    <div id="Student_Documents">
+        <h5>Основные документы</h5>
+
+        <div class="form-check form-switch mb-2">
+            <input class="form-check-input" type="checkbox" id="documentsApproved">
+            <label class="form-check-label" for="documentsApproved">Документы проверены</label>
+        </div>
+
+        <ul id="documentContainer" class="list-group mb-4">
+            <li class="list-group-item d-flex justify-content-between align-items-center" data-doc="POWER_OF_ATTORNEY">Доверенность <button class="btn btn-outline-secondary btn-sm add-upload"><i class="bi bi-plus-lg"></i></button></li>
+            <li class="list-group-item d-flex justify-content-between align-items-center" data-doc="PASSPORT_2_3">Паспорт 2–3 <button class="btn btn-outline-secondary btn-sm add-upload"><i class="bi bi-plus-lg"></i></button></li>
+            <li class="list-group-item d-flex justify-content-between align-items-center" data-doc="REGISTRATION">Прописка <button class="btn btn-outline-secondary btn-sm add-upload"><i class="bi bi-plus-lg"></i></button></li>
+            <li class="list-group-item d-flex justify-content-between align-items-center" data-doc="SNILS">СНИЛС <button class="btn btn-outline-secondary btn-sm add-upload"><i class="bi bi-plus-lg"></i></button></li>
+            <li class="list-group-item d-flex justify-content-between align-items-center" data-doc="EDUCATION_CERTIFICATE">Документ об образовании <button class="btn btn-outline-secondary btn-sm add-upload"><i class="bi bi-plus-lg"></i></button></li>
+            <li class="list-group-item d-flex justify-content-between align-items-center" data-doc="NAME_CHANGE_DOCUMENT">Документ о смене фамилии <button class="btn btn-outline-secondary btn-sm add-upload"><i class="bi bi-plus-lg"></i></button></li>
+            <li class="list-group-item d-flex justify-content-between align-items-center" data-doc="APPLICATION">Заявление <button class="btn btn-outline-secondary btn-sm add-upload"><i class="bi bi-plus-lg"></i></button></li>
+        </ul>
+    </div>
+
+    <script>
+        window.DocumentsTab = window.DocumentsTab || {};
+        (function(NS){
+            const q = (sel,root=document)=>root.querySelector(sel);
+            const container = document.getElementById('Student_Documents');
+
+            function createFileItem(file){
+                const item=document.createElement('li');
+                item.className='list-group-item d-flex align-items-center justify-content-between py-1 text-nowrap';
+                item.style.fontSize='0.7rem';
+                item.dataset.fileId=file.id; item.dataset.status=file.documentStatus;
+
+                const fullName=file.documentName||'';
+                const dotIndex=fullName.lastIndexOf('.');
+                const nameWithoutExt=dotIndex!==-1?fullName.slice(0,dotIndex):fullName;
+                const extension=dotIndex!==-1?fullName.slice(dotIndex):'';
+                const maxLength=45;
+                const shortName=nameWithoutExt.length>maxLength?nameWithoutExt.slice(0,maxLength)+'..':nameWithoutExt;
+                const displayName=`${shortName}${extension}`;
+
+                const name=Object.assign(document.createElement('span'),{className:'flex-grow-1 me-2 text-truncate',title:fullName,textContent:displayName});
+
+                const approveBtn=document.createElement('button'); approveBtn.type='button'; approveBtn.className='btn btn-outline-primary btn-sm view-upload ms-2'; approveBtn.innerHTML='<i class="bi bi-check"></i>';
+                const rejectBtn=document.createElement('button'); rejectBtn.type='button'; rejectBtn.className='btn btn-outline-primary btn-sm view-upload ms-2'; rejectBtn.innerHTML='<i class="bi bi-x"></i>';
+                const viewBtn=createViewButton(file.id);
+                const delBtn=createDeleteButton(file.id);
+
+                applyStatusStyles(item,file.documentStatus,approveBtn,rejectBtn);
+                approveBtn.addEventListener('click',()=>changeStatus(file.id,'APPROVED',item,approveBtn,rejectBtn));
+                rejectBtn.addEventListener('click',()=>changeStatus(file.id,'REJECTED',item,approveBtn,rejectBtn));
+
+                item.append(name,approveBtn,rejectBtn,viewBtn,delBtn);
+                return item;
+            }
+            function applyStatusStyles(item, newStatus, approveBtn, rejectBtn){
+                item.dataset.status=newStatus;
+                approveBtn.classList.remove('text-white','bg-primary','border-primary');
+                rejectBtn.classList.remove('text-white','bg-danger','border-danger');
+                if(newStatus==='APPROVED'){ approveBtn.classList.add('text-white','bg-primary','border-primary'); }
+                else if(newStatus==='REJECTED'){ rejectBtn.classList.add('text-white','bg-danger','border-danger'); }
+            }
+            function createViewButton(fileId) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'btn btn-outline-primary btn-sm view-upload ms-2';
+                btn.innerHTML = '<i class="bi bi-file-earmark-pdf"></i>';
+
+                btn.addEventListener('click', async () => {
+                    if (btn.disabled) return;
+                    btn.disabled = true;
+                    btn.classList.add('disabled');
+                    try {
+                        const blob = await fetchGetDocumentFile(fileId);
+                        const url = URL.createObjectURL(blob);
+                        window.open(url, '_blank');
+                        setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    } catch (e) {
+                        console.error(e);
+                        showToast('Не удалось загрузить файл', 'error');
+                    } finally {
+                        btn.disabled = false;
+                        btn.classList.remove('disabled');
+                    }
+                });
+
+                return btn;
+            }
+            function createDeleteButton(fileId){ const btn=document.createElement('button'); btn.type='button'; btn.className='btn btn-outline-primary btn-sm view-upload ms-2'; btn.innerHTML='<i class="bi bi-trash"></i>';
+                btn.addEventListener('click',()=>{ fetchDeleteDocumentFile(fileId).then(()=>{ document.querySelector(`li.list-group-item[data-file-id="${fileId}"]`)?.remove(); showToast('Файл удалён','success'); }).catch(()=>showToast('Не удалось удалить файл','error')); }); return btn; }
+
+            function fetchDeleteDocumentFile(fileId){
+                return fetch('/documentFile/deleteById', {
+                    method:'POST',
+                    headers:{ 'Content-Type':'application/json', 'X-CSRF-TOKEN': csrfTokenFromMeta },
+                    body: JSON.stringify({ id:fileId })
+                }).then(r => { if(!r.ok) throw new Error(`HTTP ${r.status}`); });
+            }
+
+            function fetchGetDocumentFile(uuid) {
+                return fetch(`/documentFile/download/${uuid}`, {
+                    method: 'GET',
+                    headers: {
+                        'X-CSRF-TOKEN': csrfTokenFromMeta
+                    }
+                }).then(r => {
+                    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+                    return r.blob(); // <-- получаем Blob, не JSON
+                });
+            }
+            function fetchChangeStatusDocumentFile(fileId,documentStatus){
+                return fetch('/documentFile/changeStatus',{ method:'POST', headers:{ 'Content-Type':'application/json', 'X-CSRF-TOKEN': csrfTokenFromMeta }, body: JSON.stringify({ uuid:fileId, documentStatus }) });
+            }
+            function changeStatus(id, status, item, approveBtn, rejectBtn){
+                if(item.dataset.status===status){ showToast(`Статус уже ${status==='APPROVED'?'ОДОБРЕН':'ОТКЛОНЕН'}`,'info'); return; }
+                fetchChangeStatusDocumentFile(id,status).then(r=>{ if(!r.ok) throw new Error(`HTTP ${r.status}`); applyStatusStyles(item,status,approveBtn,rejectBtn); showToast('Статус изменён','success'); })
+                    .catch(err=>showToast('Не удалось изменить статус: '+err.message,'error'));
+            }
+
+            NS.collectSelectedFiles = async function () {
+                const out = [];
+                const fileInputs = document.querySelectorAll('#Student_Documents input[type=file]');
+                for (const input of fileInputs) {
+                    if (!input.files.length) continue;
+                    const file = input.files[0];
+
+                    // Простая валидация
+                    const maxSize = 128 * 1024 * 1024;
+                    const okExt = [
+                        'pdf','png','jpg','jpeg','webp',
+                        'doc','docx','xls','xlsx','txt','rtf','zip'
+                    ];
+                    const ext = (file.name.split('.').pop() || '').toLowerCase();
+                    if (!okExt.includes(ext)) { showToast('Недопустимый тип файла', 'error'); continue; }
+                    if (file.size > maxSize)   { showToast('Файл слишком большой', 'error'); continue; }
+
+                    const docType = input.dataset.documenttype || input.name || 'UNKNOWN';
+                    out.push({ docType, file, comment: null });
+                }
+                return out;
+            };
+
+            /* публичные методы */
+            NS.renderUploadedDocuments = function(profileJson){
+                const headers = Array.from(document.querySelectorAll('#documentContainer li[data-doc]:not([data-doc="APPLICATION"])'));
+                const allTypes = [...new Set(headers.map(li => li.getAttribute('data-doc')))];
+                allTypes.forEach(type => {
+                    const docEntry = profileJson.documents?.find(d => d.type === type);
+                    const files = (docEntry && Array.isArray(docEntry.files)) ? docEntry.files : [];
+                    document.querySelectorAll(`#documentContainer li[data-doc="${type}"]:not([data-doc="APPLICATION"])`).forEach(header => {
+                        const next = header.nextElementSibling;
+                        if (next && (next.matches('ul.list-group-flush') || next.matches('div.no-files-input'))) next.remove();
+
+                        if (files.length) {
+                            const sublist = document.createElement('ul');
+                            sublist.className = 'list-group list-group-flush mb-2 mx-2 overflow-auto border border-top-0 rounded-bottom';
+                            files.forEach(f => sublist.appendChild(createFileItem(f)));
+                            header.after(sublist);
+                        } else {
+                            const wrap = document.createElement('div'); wrap.className='no-files-input mb-2 mx-2';
+                            const ta = document.createElement('textarea');
+                            ta.rows=3; ta.placeholder='Введите комментарий или причину отсутствия файлов';
+                            ta.className='form-control form-control-sm';
+                            ta.style.borderTopLeftRadius='0'; ta.style.borderTopRightRadius='0'; ta.style.resize='vertical';
+                            wrap.appendChild(ta); header.after(wrap);
+                        }
+                    });
+                });
+                initTooltips();
+            };
+
+            NS.collectDocumentsJSON = async function(){
+                const studentId = document.getElementById('studentId_form').value;
+                const contractStudentId = document.getElementById('contractId_StudentForm').value;
+
+                const submissions = [];
+                const docMap = new Map();
+                const fileInputs = container.querySelectorAll('input[type=file]');
+
+                for (const input of fileInputs) {
+                    const rawType = input.dataset.documenttype;
+                    const docType = rawType && rawType.trim() ? rawType : input.name || 'UNKNOWN';
+                    if (!input.files.length) continue;
+                    const file = input.files[0];
+                    const base64Data = await fileToBase64(file);
+                    const extension = file.name.includes('.') ? file.name.split('.').pop().toLowerCase() : '';
+
+                    if (!docMap.has(docType)) {
+                        docMap.set(docType, {
+                            student: { id: studentId },
+                            type: docType,
+                            comment: null,
+                            contractStudent: docType === 'APPLICATION' ? contractStudentId : null,
+                            files: []
+                        });
+                    }
+                    docMap.get(docType).files.push({
+                        fileData: base64Data, documentName: file.name, extension,
+                        documentStatus: 'PENDING_REVIEW', comment: null
+                    });
+                }
+                submissions.push(...docMap.values());
+                return submissions;
+            };
+
+            NS.collectApplicationForContractStudent = async function(){
+                const contractStudentId = document.getElementById('contractStudentId_form').value;
+                if (!contractStudentId) return null;
+
+                const applicationHeader = document.querySelector('#documentContainer li[data-doc="APPLICATION"]');
+                if (!applicationHeader) return null;
+
+                const filesToSend = [];
+                let sib = applicationHeader.nextElementSibling;
+                while (sib && !sib.matches('li[data-doc]')) {
+                    if (sib.classList.contains('upload-panel')) {
+                        const input = sib.querySelector('input[type=file]');
+                        if (input && input.files.length) {
+                            const file = input.files[0];
+                            const base64Data = await fileToBase64(file);
+                            const extension = file.name.includes('.') ? file.name.split('.').pop().toLowerCase() : '';
+                            filesToSend.push({
+                                fileData: base64Data, documentName: file.name, extension,
+                                documentStatus: 'PENDING_REVIEW', comment: null
+                            });
+                        }
+                    }
+                    sib = sib.nextElementSibling;
+                }
+                if (!filesToSend.length) return null;
+                return { type:'APPLICATION', contractStudent:{ id: contractStudentId }, files: filesToSend };
+            };
+
+            NS.cleanupApplicationUploads = function(){
+                const appHeader = document.querySelector('#documentContainer li[data-doc="APPLICATION"]');
+                if (!appHeader) return;
+                let sib = appHeader.nextElementSibling;
+                while (sib && !sib.matches('li[data-doc]')) {
+                    const next = sib.nextElementSibling;
+                    if (sib.classList.contains('upload-panel')) sib.remove();
+                    sib = next;
+                }
+            };
+
+            NS.cleanupUploadPanelsAfterSave = function(){
+                if (!container) return;
+                container.querySelectorAll('.upload-panel').forEach(panel => {
+                    const input = panel.querySelector('input[type=file]');
+                    if (input && input.files.length) {
+                        panel.remove();
+                    }
+                });
+                NS.cleanupApplicationUploads();
+            };
+
+
+            NS.refreshStudentDocumentsAndApplication = async function(){
+                const studentId = document.getElementById('studentId_form').value;
+                const contractId = document.getElementById('contractId_StudentForm').value;
+                if (!studentId) return;
+
+                try {
+                    const profile = await getStudentInfoFromServer(studentId);
+                    NS.renderUploadedDocuments(profile);
+                } catch (e) {
+                    console.warn('Не удалось перечитать общие документы:', e);
+                }
+
+                if (studentId && contractId) {
+                    try {
+                        const cs = await fetchGetContractStudent(studentId, contractId);
+                        const el = document.getElementById('documentsApproved');
+                        if (el) { el.checked = !!cs.documentsApproved; el.toggleAttribute('checked', !!cs.documentsApproved); }
+
+
+                        const appHeader = document.querySelector('#documentContainer li[data-doc="APPLICATION"]');
+                        if (appHeader) {
+                            const next = appHeader.nextElementSibling;
+                            if (next && (next.matches('ul.list-group-flush') || next.matches('div.no-files-input'))) next.remove();
+                            const files = cs?.documentSubmission?.files || [];
+                            if (files.length) {
+                                const sublist = document.createElement('ul');
+                                sublist.className = 'list-group list-group-flush mb-2 mx-2 overflow-auto border border-top-0 rounded-bottom';
+                                files.forEach(f => sublist.appendChild(createFileItem(f)));
+                                appHeader.after(sublist);
+                            } else {
+                                const wrapper = document.createElement('div'); wrapper.className = 'no-files-input mb-2 mx-2';
+                                const textarea = document.createElement('textarea'); textarea.rows = 3; textarea.placeholder = 'Введите комментарий или причину отсутствия файлов'; textarea.className = 'form-control form-control-sm';
+                                textarea.style.borderTopLeftRadius = '0'; textarea.style.borderTopRightRadius = '0'; textarea.style.resize = 'vertical';
+                                wrapper.appendChild(textarea); appHeader.after(wrapper);
+                            }
+                        }
+                    } catch (e) { console.warn('Не удалось перечитать заявление APPLICATION:', e); }
+                }
+                initTooltips();
+            };
+
+            // События вкладки
+            container?.addEventListener('click', (e) => {
+                const add = e.target.closest('.add-upload');
+                if (add) {
+                    const li = add.closest('li[data-doc]');
+                    const docType = li.dataset.doc;
+
+                    let sibling = li.nextElementSibling;
+                    let emptyPanel = null;
+                    while (sibling && !sibling.matches('li[data-doc]')) {
+                        if (sibling.classList.contains('upload-panel')) {
+                            const input = sibling.querySelector('input[type=file]');
+                            if (input && !input.files.length) { emptyPanel = sibling; break; }
+                        }
+                        sibling = sibling.nextElementSibling;
+                    }
+                    if (emptyPanel) {
+                        emptyPanel.style.transition = 'background-color 1s';
+                        emptyPanel.style.backgroundColor = '#ffeb3b';
+                        setTimeout(() => emptyPanel.style.backgroundColor = '', 1000);
+                        return;
+                    }
+                    const panel = document.createElement('li');
+                    panel.className = 'list-group-item upload-panel';
+                    panel.innerHTML = `<div class="d-flex justify-content-between align-items-center" style="gap:12px;">
+            <input type="file" class="form-control form-control-sm flex-grow-1" data-documenttype="${docType}">
+            <button class="btn btn-outline-primary btn-sm view-upload" disabled><i class="bi bi-file-earmark-pdf"></i></button>
+            <button class="btn btn-outline-danger btn-sm delete-upload"><i class="bi bi-trash"></i></button>
+          </div>`;
+                    let insertAfter = li;
+                    let next = li.nextElementSibling;
+                    while (next && next.classList.contains('upload-panel')) { insertAfter = next; next = next.nextElementSibling; }
+                    insertAfter.insertAdjacentElement('afterend', panel);
+                    return;
+                }
+
+                const del = e.target.closest('.delete-upload');
+                if (del) {
+                    const panel = del.closest('.upload-panel');
+                    const input = panel.querySelector('input[type=file]');
+                    const viewBtn = panel.querySelector('.view-upload');
+                    if (input && input.files.length) { input.value=''; viewBtn.disabled=true; }
+                    else { panel.remove(); }
+                    return;
+                }
+
+                const view = e.target.closest('.upload-panel .view-upload');
+                if (view) {
+                    const input = view.parentElement.querySelector('input[type=file]');
+                    if (input.files.length) {
+                        view.disabled = true;
+                        const url = URL.createObjectURL(input.files[0]);
+                        window.open(url, '_blank');
+                        setTimeout(() => {
+                            URL.revokeObjectURL(url);
+                            view.disabled = false;
+                        }, 400);
+                    }
+                    return;
+                }
+            });
+
+            container?.addEventListener('change', (e) => {
+                if (e.target.matches('input[type=file]')) {
+                    const btn = e.target.parentElement.querySelector('.view-upload');
+                    btn.disabled = !e.target.files.length;
+                }
+            });
+
+            document.addEventListener('contractStudent:loaded', (evt) => {
+                const cs = evt.detail.contractStudent;
+                const el = document.getElementById('documentsApproved');
+                if (el) { el.checked = !!cs.documentsApproved; el.toggleAttribute('checked', !!cs.documentsApproved); }
+                NS.refreshStudentDocumentsAndApplication(); // перерисуем списки
+            });
+        })(window.DocumentsTab);
+
+        async function initUpload({docType, file, studentId, contractId}) {
+            const r = await fetch('/documents/init', {
+                method: 'POST',
+                headers: {'Content-Type':'application/json','X-CSRF-TOKEN': window.csrfTokenFromMeta},
+                body: JSON.stringify({
+                    docType,
+                    filename: file.name,
+                    size: file.size,
+                    mime: file.type || 'application/octet-stream',
+                    studentId, contractId
+                })
+            });
+            if (!r.ok) throw new Error('init failed');
+            return r.json(); // { uploadId, uploadUrl, headers? }
+        }
+
+        async function completeUpload(uploadId) {
+            const r = await fetch('/documents/complete', {
+                method: 'POST',
+                headers: {'Content-Type':'application/json','X-CSRF-TOKEN': window.csrfTokenFromMeta},
+                body: JSON.stringify({ uploadId })
+            });
+            if (!r.ok) throw new Error('complete failed');
+        }
+
+        function uploadFileToUrl(url, file, headers = {}) {
+            return new Promise((resolve, reject) => {
+                const xhr = new XMLHttpRequest();
+                xhr.open('PUT', url, true);
+                Object.entries(headers).forEach(([k,v]) => xhr.setRequestHeader(k, v));
+
+                const close = window.showStickyToast(`Загрузка: ${file.name}`);
+                xhr.upload.onprogress = (e) => {
+                    if (e.lengthComputable) {
+                        const pct = Math.round((e.loaded / e.total) * 100);
+                        // можно обновлять текст в toast, если нужно
+                    }
+                };
+                xhr.onload = () => { close(); (xhr.status >= 200 && xhr.status < 300) ? resolve() : reject(new Error('HTTP '+xhr.status)); };
+                xhr.onerror = () => { close(); reject(new Error('Network error')); };
+                xhr.send(file);
+            });
+        }
+
+    </script>
+</div>

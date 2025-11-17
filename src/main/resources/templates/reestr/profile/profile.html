@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <meta th:name="csrf-token" th:content="${_csrf.token}"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+
+    <title>Загрузка документов и заявлений</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+
+    <style>
+        :root { --radius: 14px; --page-bg: #f6f8fb; }
+        body { background: var(--page-bg); }
+
+        /* Заголовок */
+        .page-title { margin-bottom: .25rem; font-weight: 600; }
+        .page-sub { color: var(--bs-secondary-color); }
+
+        /* Сайдбар (как на других страницах) */
+        .sidebar-card { background: #fff; border: 1px solid var(--bs-border-color); border-radius: var(--radius); padding: .75rem; position: sticky; top: 1rem; }
+        .sidebar-card .nav-link { border-radius: .625rem; font-weight: 500; }
+        .sidebar-card .nav-link.active { background: rgba(var(--bs-primary-rgb), .12); color: var(--bs-primary); }
+
+        /* Вкладки — общий стиль */
+        .nav-tabs { border: 0; gap: .25rem; }
+        .nav-tabs .nav-link { border: 1px solid transparent; border-bottom: 0; color: var(--bs-body-color); border-top-left-radius: var(--radius); border-top-right-radius: var(--radius); padding: .6rem 1rem; }
+        .nav-tabs .nav-link:hover { color: var(--bs-primary); }
+        .nav-tabs .nav-link.active { background: #fff; border-color: var(--bs-border-color); border-bottom-color: #fff !important; color: var(--bs-primary); box-shadow: 0 -1px 0 #fff; }
+
+        /* Белые панели */
+        .surface { background:#fff; border:1px solid var(--bs-border-color); border-radius: var(--radius); padding: 1rem; }
+        @media (min-width: 992px) { .surface { padding: 1.25rem; } }
+
+        /* Индикатор статуса и мелкий текст во вложенных элементах */
+        .status-indicator { width: 1.5rem; height: 1.5rem; }
+        #documentContainer .list-group-flush .list-group-item { font-size: .7rem !important; }
+    </style>
+</head>
+<body>
+<div class="container py-4">
+    <!-- Заголовок страницы -->
+
+    <div class="row g-3">
+        <!-- Сайдбар -->
+        <div class="col-12 col-lg-2">
+            <div class="sidebar-card">
+                <div sec:authorize="hasAuthority('ROLE_PREVIOUS_ADMINISTRATOR')" class="alert alert-warning d-flex justify-content-between align-items-center mb-3">
+                    <form th:action="@{/admin/impersonate/exit}" method="post" class="d-inline">
+                        <input type="hidden" name="_csrf" th:value="${_csrf.token}"/>
+                        <input type="hidden" name="username" value=""/>
+                        <button type="submit" class="btn btn-outline-danger btn-sm">Выйти и вернуться</button>
+                    </form>
+                </div>
+                <nav class="nav flex-column nav-pills gap-2" aria-orientation="vertical">
+                    <button class="nav-link active"><i class="bi bi-upload me-2"></i>Загрузить документы</button>
+                </nav>
+            </div>
+        </div>
+
+        <!-- Контент -->
+        <main class="col-12 col-lg-10">
+            <!-- Блок: Документы -->
+            <section class="surface mb-3">
+                <h5 class="mb-3">Загрузка документов</h5>
+                <input type="hidden" id="currentStudent">
+                <ul id="documentContainer" class="list-group mb-0">
+                    <li class="list-group-item d-flex justify-content-between align-items-center" data-doc="POWER_OF_ATTORNEY">Доверенность <button class="btn btn-outline-secondary btn-sm add-upload"><i class="bi bi-plus-lg"></i></button></li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center" data-doc="PASSPORT_2_3">Паспорт 2–3 <button class="btn btn-outline-secondary btn-sm add-upload"><i class="bi bi-plus-lg"></i></button></li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center" data-doc="REGISTRATION">Прописка <button class="btn btn-outline-secondary btn-sm add-upload"><i class="bi bi-plus-lg"></i></button></li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center" data-doc="SNILS">СНИЛС <button class="btn btn-outline-secondary btn-sm add-upload"><i class="bi bi-plus-lg"></i></button></li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center" data-doc="EDUCATION_CERTIFICATE">Документ об образовании <button class="btn btn-outline-secondary btn-sm add-upload"><i class="bi bi-plus-lg"></i></button></li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center" data-doc="NAME_CHANGE_DOCUMENT">Документ о смене фамилии <button class="btn btn-outline-secondary btn-sm add-upload"><i class="bi bi-plus-lg"></i></button></li>
+                </ul>
+            </section>
+
+            <!-- Блок: Заявления -->
+            <section class="surface">
+                <h5 class="mb-3">Загрузка заявлений</h5>
+                <!-- Tabs будут вставлены JS -->
+                <div id="statementsSection"></div>
+            </section>
+
+            <div class="mt-3">
+                <button id="saveDocumentsBtn" class="btn btn-primary w-100">
+                    <i class="bi bi-save me-1"></i> Сохранить
+                </button>
+            </div>
+        </main>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    const csrfTokenFromMeta = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+
+    document.addEventListener('DOMContentLoaded', () => {
+        fetchGetUserProfile().then(data => {
+            document.getElementById('currentStudent').value = data.id;
+            renderProfileSections(data);
+        });
+    });
+
+    function initTooltips() {
+        const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+        tooltipTriggerList.forEach(el => new bootstrap.Tooltip(el));
+    }
+
+    function getStatusProps(status) {
+        switch (status) {
+            case 'APPROVED': return { bg: 'bg-success', title: 'Одобрено' };
+            case 'PENDING_REVIEW': return { bg: 'bg-warning', title: 'Ожидает проверки' };
+            case 'REJECTED': return { bg: 'bg-danger', title: 'Отклонён' };
+            default: return { bg: 'bg-secondary', title: status };
+        }
+    }
+    function createStatusIndicator(status) {
+        const { bg, title } = getStatusProps(status);
+        const span = document.createElement('span');
+        span.className = `status-indicator rounded ${bg} me-2`;
+        span.setAttribute('title', title);
+        span.setAttribute('data-bs-toggle', 'tooltip');
+        return span;
+    }
+    function createViewButton(fileId) {
+        const btn = document.createElement('button');
+        btn.type = 'button'; btn.className = 'btn btn-outline-primary btn-sm view-upload ms-2';
+        btn.dataset.fileId = fileId; btn.innerHTML = '<i class="bi bi-file-earmark-pdf"></i>';
+        btn.addEventListener('click', () => { fetchGetDocumentFile(fileId).then(dto => console.log('Получен файл:', dto)).catch(console.error); });
+        return btn;
+    }
+    function createFileItem(file) {
+        const item = document.createElement('li');
+        item.className = 'list-group-item d-flex align-items-center py-1 text-nowrap';
+        item.style.fontSize = '0.7rem';
+        const status = createStatusIndicator(file.documentStatus);
+        const name = Object.assign(document.createElement('span'), { className: 'flex-grow-1', textContent: file.documentName });
+        const viewBtn = createViewButton(file.id);
+        item.append(status, name, viewBtn);
+        return item;
+    }
+
+    function renderProfileSections(profileJson) {
+        const renderStatements = () => {
+            const container = document.getElementById('statementsSection');
+            if (!container) return;
+            const students = profileJson.contractStudents || [];
+            container.innerHTML = '';
+            if (!students.length) { container.classList.add('text-muted'); container.textContent = 'Нет договоров, по которым нужно загрузить заявления.'; return; }
+            const nav = document.createElement('ul'); nav.className = 'nav nav-tabs'; nav.setAttribute('role', 'tablist');
+            const content = document.createElement('div'); content.className = 'tab-content';
+            const fragmentNav = document.createDocumentFragment(); const fragmentContent = document.createDocumentFragment();
+            students.forEach((cs, i) => {
+                const id = `cs-tab-${cs.id}`; const active = i === 0;
+                const btn = document.createElement('button'); btn.className = `nav-link${active ? ' active' : ''}`; btn.id = `${id}-btn`; btn.dataset.bsToggle = 'tab'; btn.dataset.bsTarget = `#${id}-pane`; btn.setAttribute('role','tab'); btn.setAttribute('aria-controls', `${id}-pane`); btn.setAttribute('aria-selected', active); btn.textContent = cs.contract.course.courseName;
+                const li = document.createElement('li'); li.className = 'nav-item'; li.setAttribute('role','presentation'); li.appendChild(btn); fragmentNav.appendChild(li);
+                const pane = document.createElement('div'); pane.className = `tab-pane fade${active ? ' show active' : ''}`; pane.id = `${id}-pane`; pane.setAttribute('role','tabpanel'); pane.setAttribute('aria-labelledby', `${id}-btn`);
+                const hiddenInput = document.createElement('input'); hiddenInput.type = 'hidden'; hiddenInput.name = 'contractStudentId'; hiddenInput.value = cs.id; pane.appendChild(hiddenInput);
+                const ulMain = document.createElement('ul'); ulMain.className = 'list-group doc-list rounded-top-0 mb-0';
+                const liAdd = document.createElement('li'); liAdd.className = 'list-group-item d-flex justify-content-between align-items-center'; liAdd.dataset.doc = 'APPLICATION'; liAdd.innerHTML = `Заявление <button class="btn btn-outline-secondary btn-sm add-upload"><i class="bi bi-plus-lg"></i></button>`; ulMain.appendChild(liAdd);
+                const ds = cs.documentSubmission; if (ds?.type === 'APPLICATION' && (ds.files || []).length) { const sublist = document.createElement('ul'); sublist.className = 'list-group list-group-flush mb-2 mx-2 overflow-auto border border-top-0 rounded-bottom'; ds.files.forEach(file => sublist.appendChild(createFileItem(file))); ulMain.appendChild(sublist); }
+                pane.appendChild(ulMain); fragmentContent.appendChild(pane);
+            });
+            nav.appendChild(fragmentNav); content.appendChild(fragmentContent); container.append(nav, content);
+            if (typeof initTooltips === 'function') initTooltips();
+        };
+
+        const renderAdditionalDocs = () => {
+            const container = document.getElementById('documentContainer'); if (!container) return;
+            profileJson.documents.forEach(({ type, files }) => {
+                if (!files?.length) return;
+                document.querySelectorAll(`li[data-doc="${type}"]`).forEach(header =>
+                    !header.nextElementSibling?.matches('ul.list-group-flush') && (() => { const sublist = document.createElement('ul'); sublist.className = 'list-group list-group-flush mb-2 mx-2 overflow-auto border border-top-0 rounded-bottom'; files.forEach(f => sublist.appendChild(createFileItem(f))); header.after(sublist); })()
+                );
+            });
+            if (typeof initTooltips === 'function') initTooltips();
+        };
+
+        renderStatements();
+        renderAdditionalDocs();
+    }
+
+    document.getElementById('saveDocumentsBtn').addEventListener('click', async () => {
+        const button = document.getElementById('saveDocumentsBtn');
+        const originalContent = button.innerHTML;
+        button.innerHTML = `<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Загрузка...`;
+        button.disabled = true;
+        try { await fetchPostUploadFiles(); } finally { button.innerHTML = originalContent; button.disabled = false; }
+    });
+
+    async function collectDocumentsJSON() {
+        const studentId = document.getElementById('currentStudent').value;
+        const submissions = [];
+        function fileToBase64(file) { return new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result.split(',')[1]); reader.onerror = reject; reader.readAsDataURL(file); }); }
+        const fileInputs = document.querySelectorAll('input[type=file]');
+        const otherDocMap = new Map();
+        for (const input of fileInputs) {
+            const docType = input.dataset.documenttype; if (!docType || docType === 'APPLICATION') continue; if (!input.files.length) continue;
+            const file = input.files[0]; const base64Data = await fileToBase64(file); const extension = file.name.includes('.') ? file.name.split('.').pop().toLowerCase() : '';
+            if (!otherDocMap.has(docType)) { otherDocMap.set(docType, { student: { id: studentId }, type: docType, comment: null, contractStudent: null, files: [] }); }
+            otherDocMap.get(docType).files.push({ fileData: base64Data, documentName: file.name, extension, documentStatus: 'PENDING_REVIEW', comment: null });
+        }
+        submissions.push(...otherDocMap.values());
+        const panes = document.querySelectorAll('.tab-pane');
+        for (const pane of panes) {
+            const contractStudentId = pane.querySelector('input[name="contractStudentId"]')?.value; if (!contractStudentId) continue;
+            const applicationInputs = pane.querySelectorAll('input[type=file][data-documenttype="APPLICATION"]');
+            const files = [];
+            for (const input of applicationInputs) {
+                if (!input.files.length) continue;
+                const file = input.files[0]; const base64Data = await fileToBase64(file); const extension = file.name.includes('.') ? file.name.split('.').pop().toLowerCase() : '';
+                files.push({ fileData: base64Data, documentName: file.name, extension, documentStatus: 'PENDING_REVIEW', comment: null });
+            }
+            if (files.length) submissions.push({ student: { id: studentId }, type: 'APPLICATION', comment: null, contractStudent: { id: contractStudentId }, files });
+        }
+        return submissions;
+    }
+
+    async function fetchPostUploadFiles() {
+        const documents = await collectDocumentsJSON();
+        const response = await fetch('https://localhost:8443/documents/upload', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfTokenFromMeta }, body: JSON.stringify(documents) });
+        if (!response.ok) console.error('Ошибка при загрузке документов, статус:', response.status);
+    }
+
+    function fetchGetDocumentFile(uuid){
+        return fetch('https://localhost:8443/documentFile/findById', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfTokenFromMeta }, body: JSON.stringify({ id: uuid }) })
+            .then(r => { if (!r.ok) throw new Error('Network response was not ok'); return r.json(); });
+    }
+
+    function fetchGetUserProfile() { return fetch('https://localhost:8443/profile/get', { method: 'GET' }).then(r => { if (!r.ok) throw new Error('Network response was not ok'); return r.json(); }); }
+
+    document.body.addEventListener('click', e => {
+        if (e.target.closest('.add-upload')) {
+            const addBtn = e.target.closest('.add-upload'); const li = addBtn.closest('li[data-doc]'); const docType = li.dataset.doc;
+            let sibling = li.nextElementSibling; let emptyPanel = null;
+            while (sibling && !sibling.matches('li[data-doc]')) { if (sibling.classList.contains('upload-panel')) { const input = sibling.querySelector('input[type=file]'); if (input && !input.files.length) { emptyPanel = sibling; break; } } sibling = sibling.nextElementSibling; }
+            if (emptyPanel) { emptyPanel.style.transition = 'background-color 1s'; emptyPanel.style.backgroundColor = '#ffeb3b'; setTimeout(() => emptyPanel.style.backgroundColor = '', 1000); return; }
+            const panel = document.createElement('li'); panel.className = 'list-group-item upload-panel';
+            panel.innerHTML = `<div class="d-flex justify-content-between align-items-center" style="gap:12px;"><input type="file" class="form-control form-control-sm flex-grow-1" data-documenttype="${docType}"><button class="btn btn-outline-primary btn-sm view-upload" disabled><i class="bi bi-file-earmark-pdf"></i></button><button class="btn btn-outline-danger btn-sm delete-upload"><i class="bi bi-trash"></i></button></div>`;
+            let insertAfter = li; let next = li.nextElementSibling; while (next && next.classList.contains('upload-panel')) { insertAfter = next; next = next.nextElementSibling; }
+            insertAfter.insertAdjacentElement('afterend', panel); return;
+        }
+        if (e.target.closest('.delete-upload')) { const panel = e.target.closest('upload-panel') || e.target.closest('.upload-panel'); const input = panel.querySelector('input[type=file]'); const viewBtn = panel.querySelector('.view-upload'); if (input && input.files.length) { input.value = ''; viewBtn.disabled = true; } else { panel.remove(); } return; }
+        if (e.target.closest('.upload-panel .view-upload')) { const viewBtn = e.target.closest('.view-upload'); const input = viewBtn.parentElement.querySelector('input[type=file]'); if (input.files.length) { const url = URL.createObjectURL(input.files[0]); window.open(url, '_blank'); } }
+    });
+
+    document.body.addEventListener('change', e => { if (e.target.matches('input[type=file]')) { const btn = e.target.parentElement.querySelector('.view-upload'); btn.disabled = !e.target.files.length; } });
+</script>
+</body>
+</html>
